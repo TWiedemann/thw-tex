@@ -1,0 +1,340 @@
+%%% This package records references in labelled contexts and prints backlinks.
+%%% Context types and labels are supplied by the caller, which controls the layout.
+%%% Relations are stored in the normal .aux file.
+
+% The e-type expansion variants used below require a recent expl3 kernel.
+\NeedsTeXFormat{LaTeX2e}[2023/11/01]
+\ProvidesPackage{thw-backlinks}[2026/11/26 v0.1 Backlinks for labelled environments]
+
+\ExplSyntaxOn
+
+%%% ----- Package options -----
+
+\clist_new:N \g_thwbl_for_clist % Target types for which output is enabled.
+\clist_new:N \g_thwbl_from_clist % Default source types, in output order.
+\prop_new:N \g_thwbl_from_prop % Property list (key-value): Target type -> ordered source list (which overrides default).
+% Diagnostics for invalid options, missing dependencies/types and changed data.
+\msg_new:nnn {thw-backlinks}{unknown-option}{Unknown~option~'#1'.}
+\msg_new:nnn {thw-backlinks}{missing-list}{Option~'#1'~requires~a~list~value.}
+\msg_new:nnn {thw-backlinks}{missing-cleveref}
+  {Load~cleveref~before~the~document~begins.}
+\msg_new:nnn {thw-backlinks}{rerun}
+  {Backlinks~have~changed.~Rerun~LaTeX~to~get~them~right.}
+\msg_new:nnn {thw-backlinks}{unknown-type}
+  {No~type~is~known~for~label~'#1'.~Register~it~or~supply~the~optional~type.}
+
+% Specific lists replace the default, including explicitly empty lists.
+\DeclareKeys{
+  % Default target list
+  backlinks-for .code:n = {\clist_gset:Nn \g_thwbl_for_clist {#1}},
+  backlinks-for .value_required:n = true,
+  % Default source list
+  backlinks-from .code:n = {\clist_gset:Nn \g_thwbl_from_clist {#1}},
+  backlinks-from .value_required:n = true,
+  % Source list for specific target type
+  backlinks-from/unknown .code:n = {
+    \quark_if_no_value:nTF {#1}
+      {\msg_error:nnV {thw-backlinks}{missing-list}\l_keys_path_str}
+      {\prop_gput:NVn \g_thwbl_from_prop \l_keys_key_str {#1}}
+  },
+  unknown .code:n = {
+    \msg_error:nnV {thw-backlinks}{unknown-option}\l_keys_key_str
+  }
+}
+\ProcessKeyOptions
+% #1: key-value options; updates the global filtering settings.
+\NewDocumentCommand{\backlinksetup}{m}{\keys_set:nn {thw-backlinks}{#1}}
+
+%%% ----- Context and data -----
+
+\tl_new:N \l_thwbl_context_type_tl % Source type of references in the current group.
+\tl_new:N \l_thwbl_context_label_tl % Source label; empty means no collection.
+\tl_new:N \g_thwbl_last_type_tl % Type of the last completed statement.
+\tl_new:N \g_thwbl_last_label_tl % Its label, used when a proof starts.
+\bool_new:N \l_thwbl_suspended_bool % Locally suppress automatic/explicit records.
+\bool_new:N \g_thwbl_document_bool % Registration/collection is active in the body.
+\bool_new:N \g_thwbl_read_aux_bool % Accept stored data only during initial .aux read.
+\bool_gset_true:N \g_thwbl_read_aux_bool
+
+% Old data is used for printing; new data is used for writing and comparison.
+% A record key is a stringified triple {target label}{source type}{source label}.
+\prop_new:N \g_thwbl_old_records_prop % Record key -> original triple for filtering.
+\prop_new:N \g_thwbl_new_records_prop % Set of record keys already written this run.
+\prop_new:N \g_thwbl_old_types_prop % Label -> type, read from the previous run.
+\prop_new:N \g_thwbl_new_types_prop % Label -> type, registered in this run.
+\seq_new:N \g_thwbl_old_events_seq % Previous ordered label/record events.
+\seq_new:N \g_thwbl_new_events_seq % Current events; compare to detect rerun needs.
+\tl_new:N \l_thwbl_target_tl % Expanded target label for the record being added.
+\tl_new:N \l_thwbl_type_tl % Expanded type for registration or a source record.
+\tl_new:N \l_thwbl_source_tl % Expanded label for registration or a source record.
+\tl_new:N \l_thwbl_key_tl % Triple used to deduplicate the current record.
+
+% Public commands used in .aux files. Ignore LaTeX's final reread.
+% #1: label, #2: type; restore a registration and its comparison event.
+\NewDocumentCommand{\backlinkAuxLabel}{m m}{
+  \bool_if:NT \g_thwbl_read_aux_bool {
+    \prop_gput:Nnn \g_thwbl_old_types_prop {#1}{#2}
+    \seq_gput_right:Nn \g_thwbl_old_events_seq {{label}{#1}{#2}}
+  }
+}
+% #1: target label, #2: source type, #3: source label; restore a relation.
+\NewDocumentCommand{\backlinkAuxRecord}{m m m}{
+  \bool_if:NT \g_thwbl_read_aux_bool {
+    \prop_gput:Nnn \g_thwbl_old_records_prop {{#1}{#2}{#3}} {{#1}{#2}{#3}}
+    \seq_gput_right:Nn \g_thwbl_old_events_seq {{record}{#1}{#2}{#3}}
+  }
+}
+
+% Write #1 unexpanded to the active .aux stream unless \nofiles is in effect.
+% Write immediately: the context is known now and no page number is needed.
+\cs_new_protected:Npn \__thwbl_write:n #1 {
+  \legacy_if:nT {@filesw}{\iow_now:Nn \@auxout {#1}}
+}
+\cs_generate_variant:Nn \__thwbl_write:n {e}
+
+% #1: type, #2: label; expand both and register/write each nonempty label once.
+\cs_new_protected:Npn \__thwbl_register:nn #1#2 {
+  \tl_set:Ne \l_thwbl_type_tl {#1}
+  \tl_set:Ne \l_thwbl_source_tl {#2}
+  \tl_if_blank:VF \l_thwbl_source_tl {
+    \tl_if_blank:VF \l_thwbl_type_tl {
+      \prop_if_in:NVF \g_thwbl_new_types_prop \l_thwbl_source_tl {
+        \prop_gput:NVV \g_thwbl_new_types_prop \l_thwbl_source_tl \l_thwbl_type_tl
+        \seq_gput_right:Ne \g_thwbl_new_events_seq
+          {{label}{\exp_not:V \l_thwbl_source_tl}{\exp_not:V \l_thwbl_type_tl}}
+        \__thwbl_write:e {
+          \token_to_str:N \backlinkAuxLabel
+          {\exp_not:V \l_thwbl_source_tl}{\exp_not:V \l_thwbl_type_tl}
+        }
+      }
+    }
+  }
+}
+% #1: type, #2: label; register a target without selecting a source context.
+\NewDocumentCommand{\backlinkregister}{m m}{
+  \bool_if:NT \g_thwbl_document_bool {\__thwbl_register:nn {#1}{#2}}
+}
+% #1: type, #2: label; select a local source context and register its type.
+\NewDocumentCommand{\backlinksetcontext}{m m}{
+  \tl_set:Ne \l_thwbl_context_type_tl {#1}
+  \tl_set:Ne \l_thwbl_context_label_tl {#2}
+  \backlinkregister{#1}{#2}
+}
+% Clear the local source context, hiding any inherited outer context.
+\NewDocumentCommand{\backlinkclearcontext}{}{
+  \tl_clear:N \l_thwbl_context_type_tl
+  \tl_clear:N \l_thwbl_context_label_tl
+}
+% Suspend collection until the enclosing group ends; keep the source context.
+\NewDocumentCommand{\backlinksuspend}{}{\bool_set_true:N \l_thwbl_suspended_bool}
+
+% The caller remembers statements at their END, including unlabelled ones.
+% #1: type, #2: label; expand and remember globally, including empty values.
+\NewDocumentCommand{\backlinkremember}{m m}{
+  \tl_gset:Ne \g_thwbl_last_type_tl {#1}
+  \tl_gset:Ne \g_thwbl_last_label_tl {#2}
+}
+% Copy the remembered statement into the local context without changing it.
+\NewDocumentCommand{\backlinkproofcontext}{}{
+  \exp_args:NVV \backlinksetcontext \g_thwbl_last_type_tl \g_thwbl_last_label_tl
+}
+
+% #1: target label, #2: source type, #3: source label; expand and write once.
+% Ignore empty fields and self-references; filtering is deferred to output.
+\cs_new_protected:Npn \__thwbl_record:nnn #1#2#3 {
+  \tl_set:Ne \l_thwbl_target_tl {#1}
+  \tl_set:Ne \l_thwbl_type_tl {#2}
+  \tl_set:Ne \l_thwbl_source_tl {#3}
+  \tl_if_blank:VF \l_thwbl_target_tl {
+    \tl_if_blank:VF \l_thwbl_type_tl {
+      \tl_if_blank:VF \l_thwbl_source_tl {
+        % Self-references do not produce a useful backlink.
+        \tl_if_eq:NNF \l_thwbl_target_tl \l_thwbl_source_tl {
+          \tl_set:Ne \l_thwbl_key_tl {
+            {\exp_not:V \l_thwbl_target_tl}
+            {\exp_not:V \l_thwbl_type_tl}
+            {\exp_not:V \l_thwbl_source_tl}
+          }
+          \prop_if_in:NVF \g_thwbl_new_records_prop \l_thwbl_key_tl {
+            \prop_gput:NVn \g_thwbl_new_records_prop \l_thwbl_key_tl {}
+            \seq_gput_right:Ne \g_thwbl_new_events_seq
+              {{record}\exp_not:V \l_thwbl_key_tl}
+            \__thwbl_write:e {
+              \token_to_str:N \backlinkAuxRecord \exp_not:V \l_thwbl_key_tl
+            }
+          }
+        }
+      }
+    }
+  }
+}
+% Explicit relation with the same arguments; observe body/suspension guards.
+\NewDocumentCommand{\backlinkrecord}{m m m}{
+  \bool_if:NT \g_thwbl_document_bool {
+    \bool_if:NF \l_thwbl_suspended_bool {\__thwbl_record:nnn {#1}{#2}{#3}}
+  }
+}
+
+%%% ----- Collecting references -----
+
+\cs_generate_variant:Nn \clist_map_inline:nn {en}
+% #1: comma-separated target labels; attribute each to the current source.
+% Skip suspended collection and amsmath measuring passes.
+\cs_new_protected:Npn \__thwbl_capture:n #1 {
+  \bool_if:NT \g_thwbl_document_bool {
+    \bool_if:NF \l_thwbl_suspended_bool {
+      \group_begin:
+        % amsmath may typeset the same material in a measuring pass.
+        \cs_if_exist:NT \ifmeasuring@ {
+          \legacy_if:nT {measuring@}{\bool_set_true:N \l_thwbl_suspended_bool}
+        }
+        \bool_if:NF \l_thwbl_suspended_bool {
+          \clist_map_inline:en {#1}{
+            \__thwbl_record:nnn {##1}
+              {\l_thwbl_context_type_tl}{\l_thwbl_context_label_tl}
+          }
+        }
+      \group_end:
+    }
+  }
+}
+
+% Install after hyperref/cleveref have finished their begin-document setup.
+% NewCommandCopy preserves robust-command and document-command implementations.
+% Saved __thwbl_original_* commands provide the underlying output unchanged.
+% Wrappers capture once, then suspend collection during the original call.
+\cs_new_protected:Npn \__thwbl_install: {
+  \NewCommandCopy \__thwbl_original_ref \ref
+  \RenewDocumentCommand{\ref}{s m}{
+    \__thwbl_capture:n {##2}
+    \group_begin:
+      \backlinksuspend
+      \IfBooleanTF{##1}{\__thwbl_original_ref*{##2}}{\__thwbl_original_ref{##2}}
+    \group_end:
+  }
+  \clist_map_inline:nn {cref,Cref}{
+    \exp_args:Ncc \NewCommandCopy {__thwbl_original_##1}{##1}
+    \exp_args:Nc \RenewDocumentCommand {##1}{s m}{
+      \__thwbl_capture:n {####2}
+      \group_begin:
+        \backlinksuspend
+        \IfBooleanTF{####1}
+          {\use:c {__thwbl_original_##1}*{####2}}
+          {\use:c {__thwbl_original_##1}{####2}}
+      \group_end:
+    }
+  }
+  % References replayed from tables of contents/lists are not new occurrences.
+  \NewCommandCopy \__thwbl_original_starttoc \@starttoc
+  \RenewDocumentCommand{\@starttoc}{m}{
+    \group_begin:
+      \backlinksuspend
+      \__thwbl_original_starttoc{##1}
+    \group_end:
+  }
+}
+% Finish reading old data, install wrappers, then enable body collection.
+\AddToHook{begindocument/end}{
+  \bool_gset_false:N \g_thwbl_read_aux_bool
+  % An old .aux file remains readable if this package is later removed.
+  \__thwbl_write:n {\providecommand\backlinkAuxLabel[2]{}}
+  \__thwbl_write:n {\providecommand\backlinkAuxRecord[3]{}}
+  \cs_if_exist:NTF \cref
+    {\__thwbl_install:}
+    {\msg_error:nn {thw-backlinks}{missing-cleveref}}
+  \bool_gset_true:N \g_thwbl_document_bool
+}
+% Compare complete event sequences before the final .aux reread; honour \nofiles.
+\AddToHook{enddocument/afterlastpage}{
+  \legacy_if:nT {@filesw}{
+    \tl_if_eq:NNF \g_thwbl_old_events_seq \g_thwbl_new_events_seq {
+      \msg_warning:nn {thw-backlinks}{rerun}
+    }
+  }
+  \bool_gset_false:N \g_thwbl_document_bool
+}
+
+%%% ----- Filtering and printing -----
+
+\tl_new:N \l_thwbl_print_target_tl % Target label for the current output/query.
+\tl_new:N \l_thwbl_print_type_tl % Its explicit or inferred target type.
+\clist_new:N \l_thwbl_print_from_clist % Effective ordered source-type filter.
+\clist_new:N \l_thwbl_group_clist % Distinct source labels of the current group.
+\seq_new:N \l_thwbl_groups_seq % Nonempty label lists in source-type order.
+\tl_new:N \l_thwbl_group_type_tl % Source type currently being collected.
+\bool_new:N \l_thwbl_first_bool % Suppress the separator before the first group.
+% User-redefinable separator between source-type groups.
+\NewDocumentCommand{\backlinkseparator}{}{;\space}
+
+% #1: target label, #2: source type, #3: source label from an old record.
+% Add the source label once if target and current group type both match.
+\cs_new_protected:Npn \__thwbl_collect:nnn #1#2#3 {
+  \tl_if_eq:VnT \l_thwbl_print_target_tl {#1}{
+    \tl_if_eq:VnT \l_thwbl_group_type_tl {#2}{
+      \clist_if_in:NnF \l_thwbl_group_clist {#3}{
+        \clist_put_right:Nn \l_thwbl_group_clist {#3}
+      }
+    }
+  }
+}
+% #1: optional target type (empty means infer from registered labels).
+% #2: target label; build nonempty groups using current options and old records.
+% Prefer current type registrations; a specific source list overrides the default.
+\cs_new_protected:Npn \__thwbl_prepare:nn #1#2 {
+  \seq_clear:N \l_thwbl_groups_seq
+  \tl_set:Ne \l_thwbl_print_target_tl {#2}
+  \tl_set:Ne \l_thwbl_print_type_tl {#1}
+  \tl_if_blank:VT \l_thwbl_print_type_tl {
+    \prop_get:NVNF \g_thwbl_new_types_prop
+      \l_thwbl_print_target_tl \l_thwbl_print_type_tl {
+      \prop_get:NVNF \g_thwbl_old_types_prop
+        \l_thwbl_print_target_tl \l_thwbl_print_type_tl {
+        \tl_clear:N \l_thwbl_print_type_tl
+        \msg_warning:nnV {thw-backlinks}{unknown-type}\l_thwbl_print_target_tl
+      }
+    }
+  }
+  \clist_if_in:NVT \g_thwbl_for_clist \l_thwbl_print_type_tl {
+    \prop_get:NVNTF \g_thwbl_from_prop
+      \l_thwbl_print_type_tl \l_tmpa_tl
+      {\clist_set:NV \l_thwbl_print_from_clist \l_tmpa_tl}
+      {\clist_set_eq:NN \l_thwbl_print_from_clist \g_thwbl_from_clist}
+    \clist_remove_duplicates:N \l_thwbl_print_from_clist
+    \clist_map_inline:Nn \l_thwbl_print_from_clist {
+      \tl_set:Nn \l_thwbl_group_type_tl {##1}
+      \clist_clear:N \l_thwbl_group_clist
+      \prop_map_inline:Nn \g_thwbl_old_records_prop {
+        \__thwbl_collect:nnn ####2
+      }
+      \clist_if_empty:NF \l_thwbl_group_clist {
+        \seq_put_right:NV \l_thwbl_groups_seq \l_thwbl_group_clist
+      }
+    }
+  }
+}
+% [#1]: target type, #2: target label, #3/#4: present/absent branches.
+% Execute the chosen branch in the caller's scope (e.g. for \tcblower).
+\NewDocumentCommand{\backlinkifpresent}{O{} m +m +m}{
+  \group_begin:
+    \__thwbl_prepare:nn {#1}{#2}
+    \seq_if_empty:NTF \l_thwbl_groups_seq
+      {\group_end: #4}
+      {\group_end: #3}
+}
+% [#1]: target type, #2: target label; print one \cref per nonempty group.
+% Suspend collection so generated backlinks never create new relations.
+\NewDocumentCommand{\backlinkprint}{O{} m}{
+  \group_begin:
+    \backlinksuspend
+    \__thwbl_prepare:nn {#1}{#2}
+    \bool_set_true:N \l_thwbl_first_bool
+    \seq_map_inline:Nn \l_thwbl_groups_seq {
+      \bool_if:NF \l_thwbl_first_bool {\backlinkseparator}
+      \bool_set_false:N \l_thwbl_first_bool
+      \cref{##1}
+    }
+  \group_end:
+}
+\ExplSyntaxOff
+
+
