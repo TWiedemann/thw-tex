@@ -18,6 +18,7 @@
 \clist_new:N \l_thwthm_tcbenvs % List of environments for which tcolorbox is used
 \clist_new:N \l_thwthm_italicenvs % List of environments with italic content (if unboxed)
 \clist_new:N \l_thwthm_envnames % List of all theorem-like environments defined by package
+\clist_new:N \l_thwthm_backlinks_below_box_clist % Box types with backlink paragraphs outside box
 % Default values for clists
 \clist_set:Nn \l_thwthm_envnames {% Claim is not added because it is hard-coded
 	definition,notation,theorem,lemma,corollary,lemcorollary,proposition,algorithm,
@@ -34,6 +35,12 @@
 	% Counter within which theorems are numbered
 	theoremlevel.store = \@thwthm@theoremlevel,
 	cleveref.if = @thwthm@cleveref,
+	backlinks.if = @thwthm@backlinks, % Whether backlink integration is enabled
+	backlinks-below-box.code = {\clist_set:Nn \l_thwthm_backlinks_below_box_clist {#1}},
+	backlinks-below-box.value_required:n = true,
+	unknown.code = {
+		\PackageError{thw-theorems}{Unknown~option~'\l_keys_path_str'}{Check~the~package~options.}
+	},
 	% If given, only the environments explicitly specified by the user are defined
 	no-standard-environments.code = {
 		\clist_clear:N \l_thwthm_envnames
@@ -71,6 +78,7 @@
 
 % Default values for package options
 \SetKeys{
+	backlinks = false,
 	thmbreak = false,
 	theoremlevel = section,
 	cleveref=false,
@@ -83,6 +91,11 @@
 %%% ----- Package loading -----
 
 \RequirePackage{etoolbox} % \ifbool etc.
+\ifbool{@thwthm@backlinks}{
+	% Set before loading the dictionary, which registers cleveref names.
+	\booltrue{@thwthm@cleveref}
+	\RequirePackage{thw-backlinks}
+}{}
 \RequirePackage{translations} % Multi-language support
 \RequirePackage{thw-theorems-dict} % Dictionary
 \RequirePackage{thw-thmtoc} % List of theorems etc.
@@ -161,6 +174,10 @@
 {0.2\baselineskip plus 0.1\baselineskip minus 0.1\baselineskip}
 \newlength{\@thwthm@afterboxspace}% Placed after and before every tcolorbox
 \setlength{\@thwthm@afterboxspace}{0.4cm plus 0.2cm minus 0.15cm} 
+\newlength{\@thwthm@beforebacklinkspaceunboxed}% Placed before an unboxed theorem's backlink list
+\setlength{\@thwthm@beforebacklinkspaceunboxed}{\smallskipamount}
+\newlength{\@thwthm@beforebacklinkspaceboxed}% Placed before a backlink list below a box
+\setlength{\@thwthm@beforebacklinkspaceboxed}{-8pt}
 
 % Fonts
 \newcommand{\@thwthm@proofheadfont}{\normalfont\bfseries\itshape}
@@ -170,6 +187,59 @@
 \newcommand{\@thwthm@claimheadfont}{\normalfont\scshape}
 \newcommand{\@thwthm@thmbodyfont}{\normalfont}
 \newcommand{\@thwthm@claimbodyfont}{\normalfont\itshape}
+\newcommand{\@thwthm@backlinkfont}{\normalfont\footnotesize}
+\newcommand{\@thwthm@backlinkheadingfont}{\normalfont}
+
+%%% ----- Backlink integration -----
+
+\newcommand{\@thwthm@backlinkheading}{{\@thwthm@backlinkheadingfont\GetTranslation{Referenced-in}:}}
+
+% Only lower-part settings: boxes without backlinks retain their normal layout.
+\tcbset{thw backlinks/.style={
+	fontlower=\@thwthm@backlinkfont,
+	collower=black!75,
+	middle=1mm,
+	segmentation style={dashed,draw=tcbcolframe!100!white,line width=0.3pt}
+	% segmentation style={solid,draw=tcbcolframe!100!white,line width=0.5pt}
+}}
+
+\ExplSyntaxOn
+% Run at the beginning of each theorem-like environment, before internal environment (nth-, tcb-)
+% Sets context necessary for backlinks
+% #1: type, #2: label; select the statement's local source context.
+\newcommand{\@thwthm@backlinkbegin}[2]{
+	\ifbool{@thwthm@backlinks}{
+		\backlinksetcontext{#1}{#2}
+	}{}
+}
+% Runs at the end of each theorem-like environment, after internal environment (nth-, tcb-)
+% #1: type, #2: label, supplied directly by the environment's end code.
+\newcommand{\@thwthm@backlinkend}[2]{
+	\ifbool{@thwthm@backlinks}{
+		\backlinkremember{#1}{#2}
+	}{}
+}
+% Prints backlinks
+% [#1]: code after the list; #2: type, #3: label,
+% #4: separator before list (e.g. \tcblower).
+% The separator is only executed when the filtered list is nonempty.
+\newcommand{\@thwthm@backlinkprint}[4][]{
+	\ifbool{@thwthm@backlinks}{
+		\tl_if_blank:eF {#3}{
+			\backlinkifpresent[#2]{#3}{
+				#4
+				{\@thwthm@backlinkfont
+				 \@thwthm@backlinkheading\space
+				 \backlinkprint[#2]{#3}\par}
+				#1
+			}{}
+		}
+	}{}
+}
+\ifbool{@thwthm@backlinks} {
+	\AddToHook{env/proof/begin}{\backlinkproofcontext}
+}{}
+\ExplSyntaxOff
 
 %%% ----- Theorem styles (ntheorem) -----
 %%% For each style "name" that may be used in theorem-like environments, styles
@@ -244,11 +314,10 @@
 % - Additional name (usually in brackets after "x.y Theorem")
 % - A label for referencing.
 % - A description for the thmtoc entry.
-% The defined environment #1* has only two arguments because it cannot be given a label,
-% but is otherwise the same.
+% The starred environment #1* accepts only the first of these arguments.
 \ExplSyntaxOn
 \newcommand{\@thwthm@defineunboxedtheorem}[2]{%
-	% ntheorem settings
+	%% ntheorem settings
 	\theoremstyle{#2}
 	\theoremnumbering{arabic}
 	\theoremheaderfont{\@thwthm@thmheadfont}
@@ -260,10 +329,13 @@
 	\theoremsymbol{}
 	\theorempreskip{\@thwthm@afterthmspace}
 	\theorempostskip{\@thwthm@afterthmspace}
-	% Define environments
+	%% Define environments
 	\newtheorem{nth-#1}[thmcounter]{\protect\GetTranslation{#1}}% Define internal environment
-	\newenvironment{#1}[3]% Define wrapper environment
+	% Unlike in \newenvironment, arguments of \NewDocumentEnvironment are
+	% also available in the "end of environment" code.
+	\NewDocumentEnvironment{#1}{m m m}%
 		{%
+			\@thwthm@backlinkbegin{#1}{##2}% Set context for backlinks
 			\ifblank{##1}{\begin{nth-#1}}{\begin{nth-#1}[##1]}% Pass on optional argument
 			\ifblank{##2}{}{\label[#1]{##2}}% Set label
 			% "for loop" over all possible thmtocs
@@ -274,13 +346,24 @@
 				}
 			}
 		}%
-		{\end{nth-#1}}%
-	% Define starred (unnumbered) environment
+		{%
+			\@thwthm@backlinkprint{#1}{##2}{\par\nopagebreak\vspace{\@thwthm@beforebacklinkspaceunboxed}}% Print backlinks
+			\end{nth-#1}
+			\@thwthm@backlinkend{#1}{##2}% Remember context for backlinks (if a proof follows)
+		}%
+	%% Define starred (unnumbered) environment
 	\theoremstyle{#2nonumber}
 	\renewtheorem{nth-#1*}{\protect\GetTranslation{#1}}
-	\newenvironment{#1*}[1]
-		{\ifblank{##1}{\begin{nth-#1*}}{\begin{nth-#1*}[##1]}}
-		{\end{nth-#1*}}
+	\NewDocumentEnvironment{#1*}{m}{
+		% A starred env cannot receive backlinks, but it still has to clear the context.
+		% This ensures that e.g. in {lemma} {lemma*} {proof}, references within the proof
+		% are not regarded as references from the numbered lemma.
+		\@thwthm@backlinkbegin{#1}{}%
+		\ifblank{##1}{\begin{nth-#1*}}{\begin{nth-#1*}[##1]}
+	}{
+		\end{nth-#1*}%
+		\@thwthm@backlinkend{#1}{}
+	}
 }
 \ExplSyntaxOff
 
@@ -296,6 +379,9 @@
 	use color stack, % Fix bug that removes text color when box breaks over page
 	enhanced jigsaw % Boxes do not look like two boxes when they break over page
 }}
+\ifbool{@thwthm@backlinks}{
+	\tcbset{@thwthm@thmbox/.append style={thw backlinks}}
+}{}
 
 % Command for defining a boxed theorem-like environment and the corresponding
 % starred (unnumbered) variant.
@@ -314,7 +400,8 @@
 			% use ~ for protected space in \ExplSyntax mode
 			use~counter=thmcounter,
 			number~within=\@thwthm@theoremlevel, % TODO: If theoremlevel=none, this should not be executed
-			crefname={\protect\GetTranslation{#1-cref}}{\protect\GetTranslation{#1-cref-plural}} % For cleveref
+			crefname={\protect\GetTranslation{#1-cref}}{\protect\GetTranslation{#1-cref-plural}}, % For cleveref
+			Crefname={\protect\GetTranslation{#1-cref}}{\protect\GetTranslation{#1-cref-plural}}
 		]{tcb-#1} % Name of environment
 			{\protect\GetTranslation{#1}} % Header of environment
 			{% Additional options
@@ -335,22 +422,58 @@
 			{} % Prefix for label
 	}
 	% Define wrapper environment
-	\newenvironment{#1}[3]
-		{
-			\begin{tcb-#1}{##1}{##2}
+	\NewDocumentEnvironment{#1}{m m m}
+		{% Beginning of wrapper environment
+			\@thwthm@backlinkbegin{#1}{##2}% Set context for backlinks
+			% Begin internal tcb-environment
+			% Suppress the normal after-box if backlinks are printed after (not within) the box.
+			\ifbool{@thwthm@backlinks}{
+				\clist_if_in:NnTF \l_thwthm_backlinks_below_box_clist {#1}{
+					\backlinkifpresent[#1]{##2}{
+						% "after" overrides the usual \@thwthm@afterboxspace
+						\begin{tcb-#1}[after={\par\nopagebreak}]{##1}{##2}
+					}{
+						\begin{tcb-#1}{##1}{##2}
+					}
+				}{
+					\begin{tcb-#1}{##1}{##2}
+				}
+			}{
+				\begin{tcb-#1}{##1}{##2}
+			}
 			% "for loop" over all possible thmtocs
 			\int_step_inline:nnn{1}{\@thwthm@maxnumthmtocs}{%
 				\clist_if_in:cnT {l_thwthm_thmtoc####1_envs} {#1}{
 					\thmtocaddentry[####1]{\thethmcounter}{##3}
 				}
 			}
-		}{%
-			\end{tcb-#1}
+		}{% End of wrapper environment
+			% End internal tcb-environment
+			% Backlinks are printed either in or after box
+			\clist_if_in:NnTF \l_thwthm_backlinks_below_box_clist {#1}{
+				\end{tcb-#1}
+				% Print backlinks after box and add \@thwthm@afterboxspacer after
+				% backlinks
+				\@thwthm@backlinkprint[\par\addvspace{\@thwthm@afterboxspace}]
+					{#1}{##2}{\par\nopagebreak\vspace{\@thwthm@beforebacklinkspaceboxed}}
+			}{
+				% Print backlinks within box, after \tcblower separator
+				\@thwthm@backlinkprint{#1}{##2}{\tcblower}
+				\end{tcb-#1}
+			}
+			\@thwthm@backlinkend{#1}{##2}
 		}
 	% Define starred wrapper environment
-	\newenvironment{#1*}[1]
-		{\begin{tcb-#1*}{##1}}
-		{\end{tcb-#1*}}
+	\NewDocumentEnvironment{#1*}{m}{
+		% A starred env cannot receive backlinks, but it still has to clear the context.
+		% This ensures that e.g. in {lemma} {lemma*} {proof}, references within the proof
+		% are not regarded as references from the numbered lemma.
+		\@thwthm@backlinkbegin{#1}{}%
+		\begin{tcb-#1*}{##1}
+	}{
+		\end{tcb-#1*}%
+		\@thwthm@backlinkend{#1}{}
+	}
 }
 \ExplSyntaxOff
 

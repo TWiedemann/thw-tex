@@ -14,6 +14,12 @@
 
 \DeclareKeys{
 	%% Options passed on to thw-theorems
+	backlinks.code = {\PassOptionsToPackage{backlinks=#1}{thw-theorems}},
+	backlinks.default:n = true, % A bare backlinks option means backlinks=true.
+	backlinks-below-box.code = {
+		\PassOptionsToPackage{backlinks-below-box={#1}}{thw-theorems}
+	},
+	backlinks-below-box.value_required:n = true,
 	theoremlevel.code = {\PassOptionsToPackage{theoremlevel=#1}{thw-theorems}},
 	additional-environments.code = {
 		\PassOptionsToPackage{additional-environments={#1}}{thw-theorems}
@@ -42,7 +48,8 @@
 	cleveref=false,
 	thmtoc=thmlemdef,
 	base-class=article,
-	mode=paper
+	mode=paper,
+	backlinks=true
 }
 
 \ProcessKeyOptions

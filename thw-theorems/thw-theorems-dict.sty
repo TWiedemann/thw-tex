@@ -3,8 +3,13 @@
 
 \newcommand{\@thwthm@crefname}[3]{
 	\ifbool{@thwthm@cleveref}{%
-		\AddToHook{begindocument}{%
-			\crefname{#1}{#2}{#3}
+		% Include user translations before cleveref builds its reference formats.
+		\AddToHook{begindocument/before}{%
+			\@ifpackageloaded{cleveref}{%
+				\crefname{#1}{#2}{#3}
+				% Dictionary names are capitalised already; avoid case-converting macros.
+				\Crefname{#1}{#2}{#3}
+			}{}%
 		}%
 	}{}
 }
@@ -34,6 +39,8 @@
 	\DeclareTranslation{German}{#1}{#3}
 	\DeclareTranslation{French}{#1}{#4}
 }
+
+\DeclareEnGeFrTranslation{Referenced-in}{Referenced in}{Referenziert in}{Mentionné dans}
 
 \DeclareThmTranslation{definition}{Definition}{Definitions}{Definition}{Definitionen}{Définition}{Définitions}
 \DeclareThmTranslation{notation}{Notation}{Notations}{Notation}{Notationen}{Notation}{Notations}
