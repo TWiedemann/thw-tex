@@ -5,7 +5,8 @@ For a given label, it can print the contexts in which that label was referenced.
 The references are grouped by context type and printed using cleveref.
 
 The package provides the infrastructure only.
-It does not define theorem environments, automatically inspect their arguments, or change thw-theorems.
+It does not define theorem environments or automatically inspect their arguments.
+The thw-theorems package integrates these interfaces when its backlink options are used.
 The calling document or package supplies context types and labels and chooses where and how the backlinks are printed.
 
 # Loading the package and package options
@@ -30,6 +31,7 @@ LaTeX 2023-11-01 or newer is required.
 | `backlinks-for` | list of type names | empty | The target types for which backlinks may be printed. |
 | `backlinks-from` | ordered list of type names | empty | Default source types, in the order in which their groups are printed. |
 | `backlinks-from/name` | ordered list of type names | not set | Source types for target type name; replaces the default list. |
+| `warn-unlabelled-sources` | bool | `true` | Warn when a reference cannot be recorded because its source context has no label. |
 
 All list arguments should be enclosed in braces.
 Type names are identifiers chosen by the caller, such as theorem or lemma, without a backslash.
@@ -86,6 +88,22 @@ This prevents references in an inner statement from being attributed to an outer
 The package records all contexts and filters them at output time.
 
 A context with an empty type or an empty label records no references.
+If the source type is nonempty but its label is empty, a reference generates a warning only if the registered target type is in backlinks-for and the source type is in that target's effective backlinks-from list.
+The warning contains the source type, target label and input line.
+Its source location uses LaTeX's standard "on input line N." format so editors can extract the line number for navigation.
+This also applies to proofs which inherit an unlabelled statement's context and to explicit backlinkrecord calls with a missing source label.
+The current filters are applied when the reference occurs, including target-specific overrides and empty source lists.
+Excluded source or target types and targets without a registered type do not generate these warnings.
+Target types are obtained from registrations in the current run or from the previous run; a forward target may therefore first generate a warning on the next compilation.
+Starred statements follow the same rules if they have a nonempty context type.
+No warning is issued outside a typed context, after backlinkclearcontext, during suspended collection or in amsmath measuring passes.
+Disable these warnings globally with `warn-unlabelled-sources=false` as a package option or with:
+
+```latex
+\backlinksetup{warn-unlabelled-sources=false}
+```
+
+Set the value to true to enable the warnings again; this setting does not affect other package warnings or change which backlinks are recorded.
 For an unlabelled or unnumbered statement, use e.g.
 ```latex
 \backlinksetcontext{lemma}{}
@@ -325,7 +343,7 @@ The definition's backlinks list the theorem first, followed by the two lemmas, e
 - Labels must obey cleveref's usual restrictions (in particular, no commas).
   Use the same consistent, expandable label spelling for contexts and references.
 - Loading thw-backlinks alone does not activate backlinks in thw-theorems.
-  Its wrappers must call the context/remember/output interfaces described above.
+  Enable that package's backlink options to use its built-in context, proof and output integration.
 
 # Tests
 
@@ -336,6 +354,6 @@ powershell -ExecutionPolicy Bypass -File .\tests\run-tests.ps1
 ```
 
 The runner uses a temporary directory and requires pdflatex and pdftotext on PATH.
-It checks grouped output, proof contexts, filtering, auxiliary file stability, removed references, suspension, use with/without hyperref and a breakable tcolorbox.
+It checks grouped output, proof contexts, filtering, auxiliary file stability, removed references, suspension, use with/without hyperref, a breakable tcolorbox and configurable warnings for missing source labels.
 Pass -LuaLaTeX to additionally run the reference tests with lualatex; this requires a working LuaLaTeX installation, including its font cache.
 
