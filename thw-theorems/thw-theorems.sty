@@ -174,10 +174,10 @@
 {0.2\baselineskip plus 0.1\baselineskip minus 0.1\baselineskip}
 \newlength{\@thwthm@afterboxspace}% Placed after and before every tcolorbox
 \setlength{\@thwthm@afterboxspace}{0.4cm plus 0.2cm minus 0.15cm} 
-\newlength{\@thwthm@beforebacklinkspaceunboxed}% Placed before an unboxed theorem's backlink list
-\setlength{\@thwthm@beforebacklinkspaceunboxed}{\smallskipamount}
-\newlength{\@thwthm@beforebacklinkspaceboxed}% Placed before a backlink list below a box
-\setlength{\@thwthm@beforebacklinkspaceboxed}{-8pt}
+\newlength{\@thwthm@beforebacklinkspaceunboxed}% Direct gap before an unboxed theorem's backlink list
+\setlength{\@thwthm@beforebacklinkspaceunboxed}{5pt}
+\newlength{\@thwthm@beforebacklinkspaceboxed}% Direct gap before the first line below a box
+\setlength{\@thwthm@beforebacklinkspaceboxed}{4pt}
 
 % Fonts
 \newcommand{\@thwthm@proofheadfont}{\normalfont\bfseries\itshape}
@@ -204,6 +204,17 @@
 }}
 
 \ExplSyntaxOn
+% Before an unboxed backlink list, remove trailing vertical glue and penalties
+% left by paragraphs, lists or displays. This also removes explicit trailing
+% spacing or page-break penalties. In inner vertical mode remove trailing glue
+% (type 11) and penalties (type 13). On the main vertical list TeX forbids removal:
+% cancel the last glue instead and stop; retain any preceding nodes and penalties.
+\cs_new_protected:Npn \__thwthm_trim_backlink_space: {
+	\int_case:nn {\tex_lastnodetype:D}{
+		{11}{\ifinner\unskip\__thwthm_trim_backlink_space:\else\vskip-\lastskip\fi}
+		{13}{\ifinner\unpenalty\__thwthm_trim_backlink_space:\fi}
+	}
+}
 % Run at the beginning of each theorem-like environment, before internal environment (nth-, tcb-)
 % Sets context necessary for backlinks
 % #1: type, #2: label; select the statement's local source context.
@@ -220,18 +231,19 @@
 	}{}
 }
 % Prints backlinks
-% [#1]: code after the list; #2: type, #3: label,
-% #4: separator before list (e.g. \tcblower).
-% The separator is only executed when the filtered list is nonempty.
-\newcommand{\@thwthm@backlinkprint}[4][]{
+% #1: type, #2: label, #3: separator before the backlink list (e.g. \tcblower),
+% #4: local setup for backlink paragraph, #5: code after the list.
+\NewDocumentCommand{\@thwthm@backlinkprint}{m m +m +m +m}{
 	\ifbool{@thwthm@backlinks}{
-		\tl_if_blank:eF {#3}{
-			\backlinkifpresent[#2]{#3}{
-				#4
-				{\@thwthm@backlinkfont
-				 \@thwthm@backlinkheading\space
-				 \backlinkprint[#2]{#3}\par}
-				#1
+		\tl_if_blank:eF {#2}{
+			\backlinkifpresent[#1]{#2}{
+				#3
+				{
+					\@thwthm@backlinkfont #4\noindent
+					\@thwthm@backlinkheading\space
+					\backlinkprint[#1]{#2}\par
+				}
+				#5
 			}{}
 		}
 	}{}
@@ -334,7 +346,7 @@
 	% Unlike in \newenvironment, arguments of \NewDocumentEnvironment are
 	% also available in the "end of environment" code.
 	\NewDocumentEnvironment{#1}{m m m}%
-		{%
+		{% Beginning of wrapper environment
 			\@thwthm@backlinkbegin{#1}{##2}% Set context for backlinks
 			\ifblank{##1}{\begin{nth-#1}}{\begin{nth-#1}[##1]}% Pass on optional argument
 			\ifblank{##2}{}{\label[#1]{##2}}% Set label
@@ -345,11 +357,21 @@
 					\thmtocaddentry[####1]{\thethmcounter}{##3}
 				}
 			}
-		}%
-		{%
-			\@thwthm@backlinkprint{#1}{##2}{\par\nopagebreak\vspace{\@thwthm@beforebacklinkspaceunboxed}}% Print backlinks
+		}{% End of wrapper environment
+			% Print backlink
+			\@thwthm@backlinkprint{#1}{##2}{% Separator before backlink list
+				\par % End the statement's paragraph.
+				\__thwthm_trim_backlink_space: % Remove trailing spacing and penalties where possible.
+				\nopagebreak % Keep the backlink list with the statement.
+				\nointerlineskip % Prevent automatic interline spacing before the list.
+				\vspace{\@thwthm@beforebacklinkspaceunboxed} % Insert the configured gap.
+			}{
+				\setlength{\parskip}{0pt} % Locally suppress paragraph spacing before the list.
+			}{}
+			% Close internal environment
 			\end{nth-#1}
-			\@thwthm@backlinkend{#1}{##2}% Remember context for backlinks (if a proof follows)
+			% Remember context for backlinks (if a proof follows)
+			\@thwthm@backlinkend{#1}{##2}
 		}%
 	%% Define starred (unnumbered) environment
 	\theoremstyle{#2nonumber}
@@ -450,15 +472,26 @@
 		}{% End of wrapper environment
 			% End internal tcb-environment
 			% Backlinks are printed either in or after box
-			\clist_if_in:NnTF \l_thwthm_backlinks_below_box_clist {#1}{
+			\clist_if_in:NnTF \l_thwthm_backlinks_below_box_clist {#1}{% Backlink after box
+				% End box
 				\end{tcb-#1}
-				% Print backlinks after box and add \@thwthm@afterboxspacer after
-				% backlinks
-				\@thwthm@backlinkprint[\par\addvspace{\@thwthm@afterboxspace}]
-					{#1}{##2}{\par\nopagebreak\vspace{\@thwthm@beforebacklinkspaceboxed}}
-			}{
-				% Print backlinks within box, after \tcblower separator
-				\@thwthm@backlinkprint{#1}{##2}{\tcblower}
+				% Match tcolorbox's after-skip logic: no interline glue, and
+				% subtract the parskip which the following paragraph will insert.
+				\@thwthm@backlinkprint{#1}{##2}{
+					\par % End the box paragraph.
+					\nopagebreak % Keep the backlink list with the box.
+					\nointerlineskip % Prevent automatic interline spacing before the list.
+					\vspace{\@thwthm@beforebacklinkspaceboxed} % Insert the configured gap.
+				}{
+					\setlength{\parskip}{0pt} % Suppress paragraph spacing before the list.
+				}{
+					\par % End the backlink paragraph.
+					\nointerlineskip % Prevent extra interline spacing after the list.
+					\addvspace{\glueexpr\@thwthm@afterboxspace-\parskip\relax} % Restore the box's after-skip.
+				}
+			}{% Backlink within box
+				% Print backlinks after \tcblower separator
+				\@thwthm@backlinkprint{#1}{##2}{\tcblower}{}{}
 				\end{tcb-#1}
 			}
 			\@thwthm@backlinkend{#1}{##2}
