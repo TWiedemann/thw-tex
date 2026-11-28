@@ -18,7 +18,7 @@
 \clist_new:N \l_thwthm_tcbenvs % List of environments for which tcolorbox is used
 \clist_new:N \l_thwthm_italicenvs % List of environments with italic content (if unboxed)
 \clist_new:N \l_thwthm_envnames % List of all theorem-like environments defined by package
-\clist_new:N \l_thwthm_backlinks_below_box_clist % Box types with backlink paragraphs outside box
+\clist_new:N \l_thwthm_backlinks_inside_box_clist % Box types with backlink lists inside the box
 % Default values for clists
 \clist_set:Nn \l_thwthm_envnames {% Claim is not added because it is hard-coded
 	definition,notation,theorem,lemma,corollary,lemcorollary,proposition,algorithm,
@@ -36,8 +36,8 @@
 	theoremlevel.store = \@thwthm@theoremlevel,
 	cleveref.if = @thwthm@cleveref,
 	backlinks.if = @thwthm@backlinks, % Whether backlink integration is enabled
-	backlinks-below-box.code = {\clist_set:Nn \l_thwthm_backlinks_below_box_clist {#1}},
-	backlinks-below-box.value_required:n = true,
+	backlinks-inside-box.code = {\clist_set:Nn \l_thwthm_backlinks_inside_box_clist {#1}},
+	backlinks-inside-box.value_required:n = true,
 	unknown.code = {
 		\PackageError{thw-theorems}{Unknown~option~'\l_keys_path_str'}{Check~the~package~options.}
 	},
@@ -462,15 +462,15 @@
 			% Begin internal tcb-environment
 			% Suppress the normal after-box if backlinks are printed after (not within) the box.
 			\ifbool{@thwthm@backlinks}{
-				\clist_if_in:NnTF \l_thwthm_backlinks_below_box_clist {#1}{
+				\clist_if_in:NnTF \l_thwthm_backlinks_inside_box_clist {#1}{
+					\begin{tcb-#1}{##1}{##2}
+				}{
 					\ifbacklinkexists[#1]{##2}{
 						% "after" overrides the usual \@thwthm@afterboxspace
 						\begin{tcb-#1}[after={\par\nopagebreak}]{##1}{##2}
 					}{
 						\begin{tcb-#1}{##1}{##2}
 					}
-				}{
-					\begin{tcb-#1}{##1}{##2}
 				}
 			}{
 				\begin{tcb-#1}{##1}{##2}
@@ -484,7 +484,10 @@
 		}{% End of wrapper environment
 			% End internal tcb-environment
 			% Backlinks are printed either in or after box
-			\clist_if_in:NnTF \l_thwthm_backlinks_below_box_clist {#1}{% Backlink after box
+			\clist_if_in:NnTF \l_thwthm_backlinks_inside_box_clist {#1}{% Backlink within box
+				\@thwthm@backlinkprint{#1}{##2}{\tcblower}{}{}
+				\end{tcb-#1}
+			}{% Backlink after box
 				% End box
 				\end{tcb-#1}
 				% Match tcolorbox's after-skip logic: no interline glue, and
@@ -502,10 +505,6 @@
 					\addvspace{\glueexpr\@thwthm@afterboxspace-\parskip\relax} % Restore the box's after-skip.
 					\vspace{\@thwthm@afterbacklinkspaceboxed} % Add \@thwthm@afterbacklinkspaceboxed
 				}
-			}{% Backlink within box
-				% Print backlinks after \tcblower separator
-				\@thwthm@backlinkprint{#1}{##2}{\tcblower}{}{}
-				\end{tcb-#1}
 			}
 			\@thwthm@backlinkend{#1}{##2}
 		}
