@@ -176,8 +176,12 @@
 \setlength{\@thwthm@afterboxspace}{0.4cm plus 0.2cm minus 0.15cm} 
 \newlength{\@thwthm@beforebacklinkspaceunboxed}% Direct gap before an unboxed theorem's backlink list
 \setlength{\@thwthm@beforebacklinkspaceunboxed}{5pt}
-\newlength{\@thwthm@beforebacklinkspaceboxed}% Direct gap before the first line below a box
+\newlength{\@thwthm@beforebacklinkspaceboxed}% Direct gap before a boxed theorem's backlink list (if after box)
 \setlength{\@thwthm@beforebacklinkspaceboxed}{4pt}
+\newlength{\@thwthm@afterbacklinkspaceunboxed}% Additional gap after an unboxed backlink list
+\setlength{\@thwthm@afterbacklinkspaceunboxed}{0pt}
+\newlength{\@thwthm@afterbacklinkspaceboxed}% Additional gap after a backlink list below a box
+\setlength{\@thwthm@afterbacklinkspaceboxed}{3pt plus 1pt minus 1pt}
 
 % Fonts
 \newcommand{\@thwthm@proofheadfont}{\normalfont\bfseries\itshape}
@@ -370,6 +374,14 @@
 			}{}
 			% Close internal environment
 			\end{nth-#1}
+			% Add \@thwthm@afterbacklinkspaceunboxed if necessary
+			\ifbool{@thwthm@backlinks}{
+				\ifblank{##2}{}{
+					\ifbacklinkexists[#1]{##2}{
+						\vspace{\@thwthm@afterbacklinkspaceunboxed}
+					}{}
+				}
+			}{}
 			% Remember context for backlinks (if a proof follows)
 			\@thwthm@backlinkend{#1}{##2}
 		}%
@@ -488,6 +500,7 @@
 					\par % End the backlink paragraph.
 					\nointerlineskip % Prevent extra interline spacing after the list.
 					\addvspace{\glueexpr\@thwthm@afterboxspace-\parskip\relax} % Restore the box's after-skip.
+					\vspace{\@thwthm@afterbacklinkspaceboxed} % Add \@thwthm@afterbacklinkspaceboxed
 				}
 			}{% Backlink within box
 				% Print backlinks after \tcblower separator
