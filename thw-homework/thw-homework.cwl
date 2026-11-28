@@ -1,4 +1,4 @@
-% thw-homework.cwl
+# thw-homework.cwl
 
 #include:article
 #include:etoolbox
@@ -13,6 +13,20 @@
 #include:amsmath
 #include:fancyhdr
 #include:translations
+
+#keyvals:\documentclass/thw-homework#c
+type=#exercise,exam
+exam
+solutions
+solutions=#true,false
+cleveref
+exercise-numbered-within=
+header-firstpage=#true,false
+header-author-pos=#left,right
+coursename-in-header=#true,false
+style=#head-logo,no-logo
+sheet-title-symb=
+#endkeyvals
 
 # Commands to provide document information
 \unilogo{logo}
@@ -31,7 +45,7 @@
 \begin{exercise}#\env
 \begin{exercise}[name]#\env
 \end{exercise}
-\begin{exercise*}#\en
+\begin{exercise*}#\env
 \begin{exercise*}[name]#\env
 \end{exercise*}
 \begin{funfact}#\env
@@ -59,7 +73,7 @@
 \plimr{left}{right}
 \pliml{left}{right}
 \pliff{left}{right}
-\pliiffthree{left}{center}{right}
+\pliffthree{left}{center}{right}
 \plsubs{left}{right}
 \plsups{left}{right}
 \plsymb{symbol}

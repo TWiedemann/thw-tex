@@ -1,6 +1,10 @@
-% thmtoc.cwl
+# thw-thmtoc.cwl
 #include:titletoc
 #include:etoolbox
+
+#keyvals:\usepackage/thw-thmtoc#c
+thmtoc-head=
+#endkeyvals
 
 \thmtocmark{entryname}
 

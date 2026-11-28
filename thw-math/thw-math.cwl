@@ -1,4 +1,4 @@
-% mymath.cwl
+# thw-math.cwl
 #include:amssymb
 #include:amsmath
 #include:mathtools
@@ -12,6 +12,8 @@
 #include:tikz-cd
 
 #include:etoolbox
+#include:scalerel
+#include:stackengine
 
 #include:mathrsfs
 #include:dsfont

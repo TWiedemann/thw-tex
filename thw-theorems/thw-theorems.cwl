@@ -1,11 +1,47 @@
-% thwtheorems.cwl
+# thw-theorems.cwl
+#include:thw-backlinks
 #include:translations
 #include:thw-theorems-dict
 #include:thw-thmtoc
 #include:tikz
 #include:tcolorbox
+#include:etoolbox
+#include:amsmath
+#include:ntheorem
+
+# Package options; use backlinksetup for backend filters and warning settings.
+#keyvals:\usepackage/thw-theorems#c
+backlinks
+backlinks=#true,false
+backlinks-below-box=
+cleveref
+cleveref=#true,false
+thmbreak=#true,false
+theoremlevel=
+thmtoc-head=
+no-standard-environments
+additional-environments=
+tcb-environments=
+tcb-default
+italic-environments=
+thmtoc1=
+thmtoc2=
+thmtoc3=
+thmtoc4=
+thmtoc5=
+thmtoc6=
+thmtoc7=
+thmtoc8=
+thmtoc9=
+#endkeyvals
 
 \settcbcolor{envname}{colbackcolor}{colframecolor}
+
+# Custom end-of-proof symbols
+\qedboxbasic#*
+\qedbox#*
+\qedtrianglebasic#*
+\qedtriangle#*
 
 \begin{theorem}{name}{label%labeldef}{toc}#\env
 \end{theorem}
