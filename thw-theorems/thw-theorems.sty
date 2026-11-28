@@ -236,7 +236,7 @@
 \NewDocumentCommand{\@thwthm@backlinkprint}{m m +m +m +m}{
 	\ifbool{@thwthm@backlinks}{
 		\tl_if_blank:eF {#2}{
-			\backlinkifpresent[#1]{#2}{
+			\ifbacklinkexists[#1]{#2}{
 				#3
 				{
 					\@thwthm@backlinkfont #4\noindent
@@ -451,7 +451,7 @@
 			% Suppress the normal after-box if backlinks are printed after (not within) the box.
 			\ifbool{@thwthm@backlinks}{
 				\clist_if_in:NnTF \l_thwthm_backlinks_below_box_clist {#1}{
-					\backlinkifpresent[#1]{##2}{
+					\ifbacklinkexists[#1]{##2}{
 						% "after" overrides the usual \@thwthm@afterboxspace
 						\begin{tcb-#1}[after={\par\nopagebreak}]{##1}{##2}
 					}{

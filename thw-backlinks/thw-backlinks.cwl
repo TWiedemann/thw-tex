@@ -44,8 +44,8 @@ backlinks-from/miscthm=
 
 # Explicit relations and output
 \backlinkrecord{target%ref}{source type}{source%ref}
-\backlinkifpresent{target%ref}{code if present}{code if absent}
-\backlinkifpresent[type]{target%ref}{code if present}{code if absent}
+\ifbacklinkexists{target%ref}{code if present}{code if absent}
+\ifbacklinkexists[type]{target%ref}{code if present}{code if absent}
 \backlinkprint{target%ref}
 \backlinkprint[type]{target%ref}
 \backlinkseparator

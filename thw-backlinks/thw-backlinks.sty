@@ -358,7 +358,7 @@
 }
 % [#1]: target type, #2: target label, #3/#4: present/absent branches.
 % Execute the chosen branch in the caller's scope (e.g. for \tcblower).
-\NewDocumentCommand{\backlinkifpresent}{O{} m +m +m}{
+\NewDocumentCommand{\ifbacklinkexists}{O{} m +m +m}{
 	\group_begin:
 		\__thwbl_prepare:nn {#1}{#2}
 		\seq_if_empty:NTF \l_thwbl_groups_seq

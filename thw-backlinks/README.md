@@ -204,7 +204,7 @@ Consequently, correctly typed labels are still the caller's responsibility.
 ## Conditional output
 
 ```latex
-\backlinkifpresent[type]{label}{code if present}{code if absent}
+\ifbacklinkexists[type]{label}{code if present}{code if absent}
 ```
 
 Uses exactly the same filtering as `\backlinkprint`.
@@ -212,7 +212,7 @@ The chosen branch executes in the caller's scope, so it may contain structural c
 
 For a classical statement, call this before closing its internal environment:
 ```latex
-\backlinkifpresent[lemma]{lem:compact}{
+\ifbacklinkexists[lemma]{lem:compact}{
   \par\nopagebreak\smallskip
   {\normalfont\small
    Referenced in: \backlinkprint[lemma]{lem:compact}\par}
@@ -221,7 +221,7 @@ For a classical statement, call this before closing its internal environment:
 
 For a tcolorbox, call this before closing the box:
 ```latex
-\backlinkifpresent[lemma]{lem:compact}{
+\ifbacklinkexists[lemma]{lem:compact}{
   \tcblower
   Referenced in: \backlinkprint[lemma]{lem:compact}
 }{}
@@ -282,7 +282,7 @@ The tracked wrapper supplies the integration which a theorem package would norma
   \def\trackedtype{#1}
   \def\trackedlabel{#2}
 }{
-  \backlinkifpresent{\trackedlabel}{
+  \ifbacklinkexists{\trackedlabel}{
     \par\nopagebreak\smallskip
     {\normalfont\small
      Referenced in: \backlinkprint{\trackedlabel}\par}
