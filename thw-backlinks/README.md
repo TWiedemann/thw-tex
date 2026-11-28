@@ -6,7 +6,7 @@ The references are grouped by context type and printed using cleveref.
 
 The package provides the infrastructure only.
 It does not define theorem environments or automatically inspect their arguments.
-The thw-theorems package integrates these interfaces when its backlink options are used.
+The thw-theorems package integrates these interfaces when its backlinks activation option is used.
 The calling document or package supplies context types and labels and chooses where and how the backlinks are printed.
 
 # Loading the package and package options
@@ -343,7 +343,7 @@ The definition's backlinks list the theorem first, followed by the two lemmas, e
 - Labels must obey cleveref's usual restrictions (in particular, no commas).
   Use the same consistent, expandable label spelling for contexts and references.
 - Loading thw-backlinks alone does not activate backlinks in thw-theorems.
-  Enable that package's backlink options to use its built-in context, proof and output integration.
+  Enable that package's backlinks option to use its built-in context, proof and output integration, and configure the backend with backlinksetup.
 
 # Tests
 
