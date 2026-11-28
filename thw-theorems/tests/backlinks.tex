@@ -1,0 +1,60 @@
+\documentclass{article}
+% LANGUAGE
+% PRELOAD
+\usepackage[
+ additional-environments={custom},
+ % OPTIONS
+]{thw-theorems}
+% HYPERREF
+\DeclareThmTranslation{custom}{Custom}{Customs}{Custom}{Customs}{Custom}{Customs}
+\usepackage[sort]{cleveref}
+% BACKLINK-SETUP
+\begin{document}
+% TRACK-LOWER
+\section{Backlink integration}
+\begin{definition}{}{def:a}{}
+ Target A.
+ % LONG-BOX
+\end{definition}
+\begin{lemma}{}{lem:a}{}
+ First lemma.
+ \begin{example}{}{ex:nested}{}Nested example: \ref{def:b}.\end{example}
+ Outer lemma restored: \ref{def:a}.
+\end{lemma}
+\begin{proof}
+ Use \cref{def:a} and \ref{def:b}.
+ \begin{claim}{}{claim:a}Use \ref{def:a}.\end{claim}
+ \begin{claimproof}Use \ref{def:a}.\end{claimproof}
+ \begin{equation}1=1\label{eq:a}\end{equation}
+ Still belongs to lemma: \ref{def:a}.
+ % STAR-REFERENCES
+\end{proof}
+\begin{proof}Another proof of the same lemma: \cref{def:a}.\end{proof}
+\begin{definition}{}{def:b}{}Target B.\end{definition}
+\begin{lemma}{}{lem:b}{}Second lemma: \ref{def:a}; \cref{thm:target}.\end{lemma}
+\begin{theorem}{}{thm:target}{}
+ Use \cref{def:a,def:b}. Self-reference: \ref{thm:target}.
+ \begin{definition*}{}Unnumbered nested statement: \ref{def:a}.\end{definition*}
+ After the nested statement: \ref{def:b}.
+\end{theorem}
+\begin{example}{}{ex:a}{}Example: \ref{def:a}.\end{example}
+\begin{custom}{}{custom:a}{}Custom: \ref{def:a}.\end{custom}
+\begin{warning}{}{warn:a}{}A source type excluded by the filter.\end{warning}
+\begin{proof}Belongs to the warning, not the custom statement: \ref{def:a}.\end{proof}
+\begin{lemma}{}{}{}Unlabelled statement: \ref{def:b}.\end{lemma}
+\begin{proof}No source label: \ref{def:b}.\end{proof}
+\begin{lemma*}{}Unnumbered statement: \ref{def:b}.\end{lemma*}
+\begin{proof}Still no source label: \ref{def:b}.\end{proof}
+% Observe the grouping of the same lists that the wrappers print automatically.
+\NewCommandCopy\testOriginalCref\cref
+\RenewDocumentCommand{\cref}{s m}{
+ \typeout{BACKLINK-GROUP:#2}
+ \IfBooleanTF{#1}{\testOriginalCref*{#2}}{\testOriginalCref{#2}}
+}
+\typeout{BACKLINK-TARGET:def:a}\backlinkprint{def:a}
+\typeout{BACKLINK-TARGET:def:b}\backlinkprint{def:b}
+\typeout{BACKLINK-TARGET:thm:target}\backlinkprint{thm:target}
+\ifbacklinkexists[lemma]{lem:a}
+ {\typeout{FAIL:EMPTY-OVERRIDE}}{\typeout{PASS:EMPTY-OVERRIDE}}
+\end{document}
+

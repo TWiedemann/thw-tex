@@ -1,0 +1,77 @@
+\documentclass{article}
+\usepackage{amsmath,amsthm}
+% LOAD-PACKAGES
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{definition}{Definition}
+\newtheorem{example}{Example}
+\NewDocumentEnvironment{tracked}{m m}
+ {\begin{#1}\label{#2}\backlinksetcontext{#1}{#2}\def\trackedtype{#1}\def\trackedlabel{#2}}
+ {\ifbacklinkexists{\trackedlabel}{\par\smallskip{\normalfont\small Referenced in: \backlinkprint{\trackedlabel}\par}}{}\backlinkremember{\trackedtype}{\trackedlabel}\expandafter\end\expandafter{\trackedtype}}
+\AddToHook{env/proof/begin}{\backlinkproofcontext}
+\begin{document}
+\begin{tracked}{definition}{def:a}Target A.\end{tracked}
+\begin{tracked}{lemma}{lem:a}First lemma: \ref{def:a}.\end{tracked}
+\begin{proof}
+ Proof: \cref{def:a}; \Cref{def:a}.
+ % STAR-REFERENCES
+ \begin{equation}1=1\label{eq:a}\end{equation}
+ Still belongs to lemma: \ref{def:b}.
+ \begin{tracked}{example}{ex:nested}Nested example.\end{tracked}
+ Outer proof restored: \ref{def:c}.
+\end{proof}
+\begin{tracked}{definition}{def:b}Target B.\end{tracked}
+\begin{tracked}{definition}{def:c}Target C.\end{tracked}
+\begin{tracked}{theorem}{thm:a}
+ \cref{def:a,def:b}. Self: \ref{thm:a}.
+ {\backlinksuspend Suspended: \ref{def:c}.}
+\end{tracked}
+\begin{tracked}{lemma}{lem:b}
+ Second lemma: \Cref{def:a}. Default list: \ref{thm:a}.
+ \begin{align}1&=1+\text{\ref{def:a}}\end{align}
+\end{tracked}
+\begin{tracked}{example}{ex:a}Example: \ref{def:a}.\end{tracked}
+% An unlabelled statement must hide an outer context and erase the predecessor.
+\begingroup
+ \backlinksetcontext{lemma}{}
+ Unlabelled: \ref{def:b}.
+ \backlinkremember{lemma}{}
+\endgroup
+\begin{proof}No predecessor label: \ref{def:b}.\end{proof}
+\begingroup
+ \backlinksetcontext{lemma}{lem:a}
+ \backlinkclearcontext
+ Cleared: \ref{def:c}.
+\endgroup
+% Explicit record uses the same deduplication as automatic collection.
+\backlinkrecord{def:a}{lemma}{lem:a}
+% Standard list replay must not attribute its references to the reading context.
+\makeatletter
+\begingroup
+ \backlinksetcontext{theorem}{thm:a}
+ \@starttoc{testtoc}
+\endgroup
+\makeatother
+% Filtered emptiness and explicit type lookup.
+\ifbacklinkexists[lemma]{lem:a}
+ {\typeout{FAIL:EMPTY-OVERRIDE}}{\typeout{PASS:EMPTY-OVERRIDE}}
+\ifbacklinkexists[example]{ex:a}
+ {\typeout{FAIL:DISABLED-TARGET}}{\typeout{PASS:DISABLED-TARGET}}
+\ifbacklinkexists[definition]{def:c}
+ {\typeout{PASS:PROOF-CONTEXT}}{\typeout{FIRST-RUN:PROOF-CONTEXT}}
+% Observe grouping without depending on cleveref's prose punctuation.
+\NewCommandCopy\testOriginalCref\cref
+\RenewDocumentCommand{\cref}{s m}{
+ \typeout{BACKLINK-GROUP:#2}
+ \IfBooleanTF{#1}{\testOriginalCref*{#2}}{\testOriginalCref{#2}}
+}
+\typeout{BACKLINK-TARGET:def:a}\backlinkprint{def:a}
+\typeout{BACKLINK-TARGET:def:b}\backlinkprint{def:b}
+\typeout{BACKLINK-TARGET:def:c}\backlinkprint{def:c}
+\typeout{BACKLINK-TARGET:thm:a}\backlinkprint{thm:a}
+% A completely filtered list must produce no footzone.
+\backlinksetup{backlinks-from/definition={example}}
+\ifbacklinkexists[definition]{def:b}
+ {\typeout{FAIL:FILTERED-EMPTY}}{\typeout{PASS:FILTERED-EMPTY}}
+\end{document}
+

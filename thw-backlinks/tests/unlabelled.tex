@@ -1,0 +1,46 @@
+\documentclass{article}
+\usepackage{amsmath,amsthm}
+\usepackage% PACKAGE-OPTIONS
+{thw-backlinks}
+\usepackage{hyperref}
+\usepackage{cleveref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{definition}{Definition}
+\begin{document}
+\backlinksetup{backlinks-for={theorem,definition},backlinks-from={theorem,lemma,example},backlinks-from/definition={lemma}}
+% SETUP
+\begin{theorem}\label{target:a}\backlinkregister{theorem}{target:a}Target A.\end{theorem}
+\begin{theorem}\label{target:b}\backlinkregister{theorem}{target:b}Target B.\end{theorem}
+\begin{figure}\caption{Ignored target}\label{figure:ignored}\label{figure:unknown}\end{figure}
+\backlinkregister{figure}{figure:ignored}
+\begin{definition}\label{target:filtered}\backlinkregister{definition}{target:filtered}Filtered target.\end{definition}
+Outside a context: \ref{target:a}.
+\begingroup
+ \backlinksetcontext{theorem}{}
+ Missing source: \ref{target:a}.
+ Multiple targets: \cref{target:a,target:b}.
+ Forward target: \ref{target:forward}.
+ Excluded by the target-specific source list: \ref{target:filtered}.
+ {\backlinksuspend Suspended: \ref{target:a}.}
+ {\backlinkclearcontext Cleared: \ref{target:a}.}
+ \begin{align}1&=1+\ref{target:a}\end{align}
+\endgroup
+\backlinkremember{lemma}{}
+\begin{proof}
+ \backlinkproofcontext
+ Missing proof source: \ref{target:a}.
+\end{proof}
+\backlinkrecord{target:a}{example}{}
+\backlinkrecord{target:a}{exercise}{}
+{\backlinksetcontext{example}{}Ignored figure references: \ref{figure:ignored}, \ref{figure:unknown}.}
+\backlinkrecord{}{example}{}
+\backlinkrecord{target:a}{}{}
+\begin{theorem}
+ \label{source:valid}
+ \backlinksetcontext{theorem}{source:valid}
+ Labelled source: \ref{target:a}.
+\end{theorem}
+\begin{theorem}\label{target:forward}\backlinkregister{theorem}{target:forward}Forward target.\end{theorem}
+% TOGGLE
+\end{document}
+

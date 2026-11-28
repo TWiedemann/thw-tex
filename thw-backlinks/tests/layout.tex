@@ -1,0 +1,32 @@
+\documentclass{article}
+\usepackage{amsthm}
+\usepackage[backlinks-for={theorem},backlinks-from={lemma}]{thw-backlinks}
+\usepackage{tcolorbox}
+\tcbuselibrary{theorems,breakable,skins}
+\usepackage{hyperref}
+\usepackage{cleveref}
+\newtheorem{lemma}{Lemma}
+\newtcbtheorem[crefname={theorem}{theorems}]{boxtheorem}{Theorem}{
+ enhanced jigsaw,breakable,colback=blue!5,colframe=blue!65!black,
+ fontlower=\normalfont\small
+}{thm}
+\begin{document}
+\begin{boxtheorem}{Box target}{target}
+ \backlinksetcontext{theorem}{thm:target}
+ \ExplSyntaxOn
+ \prg_replicate:nn {45}{A~line~of~theorem~text~to~exercise~page~breaks.\par}
+ \ExplSyntaxOff
+ \ifbacklinkexists{thm:target}{
+  \tcblower
+  Referenced in: \backlinkprint{thm:target}
+ }{}
+ \backlinkremember{theorem}{thm:target}
+\end{boxtheorem}
+\begin{lemma}
+ \label{lem:source}
+ \backlinksetcontext{lemma}{lem:source}
+ Use \cref{thm:target}.
+\end{lemma}
+\section{Reference to \ref{thm:target}}
+\end{document}
+

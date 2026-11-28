@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage{thw-theorems}
+\usepackage{hyperref}
+\makeatletter
+\AtBeginDocument{
+ \@ifpackageloaded{thw-backlinks}{\typeout{FAIL:BACKLINKS-LOADED}}{\typeout{PASS:BACKLINKS-DISABLED}}
+}
+\makeatother
+\begin{document}
+\section{No backlinks}
+\begin{lemma}{}{lem:a}{}An ordinary lemma.\end{lemma}
+\begin{proof}An ordinary proof.\end{proof}
+\begin{theorem}{}{thm:a}{}Use \ref{lem:a}.\end{theorem}
+\end{document}
+

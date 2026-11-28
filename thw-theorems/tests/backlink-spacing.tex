@@ -1,0 +1,15 @@
+\documentclass[backlinks,mode=boxes]{thw-notes}
+% PARSKIP
+\usepackage{hyperref}
+\usepackage{cleveref}
+\backlinksetup{backlinks-for={lemma},backlinks-from={lemma}}
+% CUSTOM-GAP
+\raggedbottom
+\begin{document}
+\selectlanguage{english}
+\section{Spacing}
+\begin{lemma}{}{lem:target}{}ENDMARK\end{lemma}
+% FOLLOW
+\begin{lemma}{}{lem:source}{}Use \ref{lem:target}.\end{lemma}
+\end{document}
+

@@ -1,0 +1,139 @@
+# Run from any directory. Generated files stay in a new temporary directory.
+param([switch]$LuaLaTeX)
+$ErrorActionPreference = 'Stop'
+$packageRoot = Split-Path $PSScriptRoot -Parent
+$testRoot = Join-Path ([IO.Path]::GetTempPath()) ('thw-backlinks-tests-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $testRoot | Out-Null
+# Keep LuaTeX's generated font cache in the temporary test directory as well.
+$previousCache = $env:TEXMFCACHE
+$env:TEXMFCACHE = $testRoot
+Copy-Item -LiteralPath (Join-Path $packageRoot 'thw-backlinks.sty') -Destination $testRoot
+$fixture = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'backlinks.tex') -Raw
+$options = 'backlinks-for={definition,lemma,theorem},backlinks-from={lemma,theorem},backlinks-from/definition={theorem,lemma,example},backlinks-from/lemma={}'
+$expectedGroups = @('BACKLINK-GROUP:thm:a','BACKLINK-GROUP:lem:a,lem:b','BACKLINK-GROUP:ex:a','BACKLINK-GROUP:thm:a','BACKLINK-GROUP:lem:a','BACKLINK-GROUP:lem:a','BACKLINK-GROUP:lem:b')
+$expectedRecords = @(
+ '\backlinkAuxRecord{def:a}{lemma}{lem:a}',
+ '\backlinkAuxRecord{def:b}{lemma}{lem:a}',
+ '\backlinkAuxRecord{def:c}{lemma}{lem:a}',
+ '\backlinkAuxRecord{def:a}{theorem}{thm:a}',
+ '\backlinkAuxRecord{def:b}{theorem}{thm:a}',
+ '\backlinkAuxRecord{def:a}{lemma}{lem:b}',
+ '\backlinkAuxRecord{thm:a}{lemma}{lem:b}',
+ '\backlinkAuxRecord{def:a}{example}{ex:a}'
+)
+function Invoke-Compile([string]$engine, [string]$name) {
+ & $engine -interaction=batchmode -halt-on-error "-output-directory=$testRoot" (Join-Path $testRoot "$name.tex") | Out-Null
+ if ($LASTEXITCODE -ne 0) {
+  Get-Content -LiteralPath (Join-Path $testRoot "$name.log") -Tail 45
+  throw "$engine failed for $name. Files: $testRoot"
+ }
+}
+function Assert-True([bool]$condition, [string]$message) {
+ if (-not $condition) { throw "$message. Files: $testRoot" }
+}
+function Read-Log([string]$name) {
+ Get-Content -LiteralPath (Join-Path $testRoot "$name.log") -Raw
+}
+Push-Location $testRoot
+try {
+ $variants = @('pdf-hyperref-before','pdf-hyperref-after','pdf-no-hyperref')
+ if ($LuaLaTeX) { $variants += 'lua-hyperref' }
+ foreach ($variant in $variants) {
+  $engine = if ($variant -eq 'lua-hyperref') { 'lualatex' } else { 'pdflatex' }
+  $backlinks = "\usepackage[$options]{thw-backlinks}"
+  $hyperref = '\usepackage{hyperref}'
+  $cleveref = '\usepackage[sort]{cleveref}'
+  $packages = switch ($variant) {
+   'pdf-hyperref-before' { "$backlinks`n$hyperref`n$cleveref" }
+   'pdf-no-hyperref' { "$backlinks`n$cleveref" }
+   default { "$hyperref`n$cleveref`n$backlinks" }
+  }
+  $stars = if ($variant -eq 'pdf-no-hyperref') { '' } else { '\ref*{def:a}; \cref*{def:a}; \Cref*{def:a}.' }
+  $source = $fixture.Replace('% LOAD-PACKAGES', $packages).Replace('% STAR-REFERENCES', $stars)
+  Set-Content -LiteralPath "$variant.tex" -Value $source -Encoding UTF8
+  Set-Content -LiteralPath "$variant.testtoc" -Value '\ref{def:c}' -Encoding ASCII
+  Invoke-Compile $engine $variant
+  Assert-True ((Read-Log $variant).Contains('Backlinks have changed')) "Missing initial rerun warning"
+  Invoke-Compile $engine $variant
+  Invoke-Compile $engine $variant
+  $log = Read-Log $variant
+  Assert-True (-not $log.Contains('Backlinks have changed')) "Unstable auxiliary data"
+  Assert-True (-not $log.Contains('FAIL:')) "Conditional output failed"
+  Assert-True ($log.Contains('PASS:PROOF-CONTEXT')) "Missing proof context"
+  $groups = @([regex]::Matches($log, '(?m)^BACKLINK-GROUP:[^\r\n]+') | ForEach-Object Value)
+  Assert-True (($groups -join '|') -ceq ($expectedGroups -join '|')) "Incorrect source grouping/order"
+  $auxPath = Join-Path $testRoot "$variant.aux"
+  $aux = Get-Content -LiteralPath $auxPath -Raw
+  $records = @(Get-Content -LiteralPath $auxPath | Where-Object { $_.StartsWith('\backlinkAuxRecord') })
+  Assert-True ($records.Count -eq $expectedRecords.Count) "Unexpected number of records"
+  foreach ($record in $expectedRecords) {
+   Assert-True ($records -contains $record) "Missing record $record"
+  }
+  $pdfText = (& pdftotext -layout "$variant.pdf" -) -join ' '
+  Assert-True ($pdfText -match 'Referenced in: theorem 1; lemmas 1 and 2; example 2') "Incorrect printed backlink list"
+  Set-Content -LiteralPath "$variant.tex" -Value ($source.Replace('\begin{document}', '\nofiles' + [Environment]::NewLine + '\begin{document}')) -Encoding UTF8
+  Invoke-Compile $engine $variant
+  Assert-True ((Get-Content -LiteralPath $auxPath -Raw) -ceq $aux) "nofiles changed auxiliary data"
+  Assert-True (-not (Read-Log $variant).Contains('Backlinks have changed')) "nofiles emitted rerun warning"
+  $removed = $source.Replace('Example: \ref{def:a}.', 'Example without a reference.')
+  Set-Content -LiteralPath "$variant.tex" -Value $removed -Encoding UTF8
+  Invoke-Compile $engine $variant
+  Assert-True ((Read-Log $variant).Contains('Backlinks have changed')) "Missing removal rerun warning"
+  Assert-True (-not (Get-Content -LiteralPath $auxPath -Raw).Contains('\backlinkAuxRecord{def:a}{example}{ex:a}')) "Deleted reference survived in aux"
+  Invoke-Compile $engine $variant
+  Assert-True (-not (Read-Log $variant).Contains('Backlinks have changed')) "Removal did not stabilize"
+  $log = Read-Log $variant
+  Assert-True (-not $log.Contains('BACKLINK-GROUP:ex:a')) "Deleted reference survived in output"
+  Write-Output "PASS $variant"
+ }
+ # A conditional branch must permit tcblower outside its own temporary group.
+ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'layout.tex') -Destination (Join-Path $testRoot 'layout.tex')
+ Invoke-Compile 'pdflatex' 'layout'
+ Invoke-Compile 'pdflatex' 'layout'
+ Invoke-Compile 'pdflatex' 'layout'
+ $layoutText = (& pdftotext -layout 'layout.pdf' -) -join ' '
+ Assert-True (([regex]::Matches($layoutText, 'Referenced in: lemma 1')).Count -eq 1) "Incorrect box footzone"
+ Assert-True (-not (Read-Log 'layout').Contains('Backlinks have changed')) "Unstable box data"
+ Assert-True (-not (Read-Log 'layout').Contains('There were undefined references')) "Undefined box references"
+ Write-Output 'PASS breakable-tcolorbox'
+ # Missing source labels warn by default; both option and setup can suppress them.
+ $warningFixture = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'unlabelled.tex') -Raw
+ foreach ($mode in @('default','package-off','setup-off','toggle')) {
+  $name = "warnings-$mode"
+  $packageOptions = if ($mode -eq 'package-off') { '[warn-unlabelled-sources=false]' } else { '' }
+  $setup = if ($mode -in @('setup-off','toggle')) { '\backlinksetup{warn-unlabelled-sources=false}' } else { '' }
+  $toggle = if ($mode -eq 'toggle') { '\backlinksetup{warn-unlabelled-sources=true}\backlinksetcontext{lemma}{}\ref{target:a}' } else { '' }
+  $source = $warningFixture.Replace('% PACKAGE-OPTIONS',$packageOptions).Replace('% SETUP',$setup).Replace('% TOGGLE',$toggle)
+  Set-Content -LiteralPath "$name.tex" -Value $source -Encoding UTF8
+  Invoke-Compile 'pdflatex' $name
+  Invoke-Compile 'pdflatex' $name
+  $log = Read-Log $name
+  $expectedCount = switch ($mode) { 'default' { 7 } 'toggle' { 1 } default { 0 } }
+  Assert-True (([regex]::Matches($log,'Cannot record backlink')).Count -eq $expectedCount) "Incorrect missing-label warning count: $mode"
+  Assert-True (-not ($log -match "(?s)Cannot record backlink to 'figure:ignored'")) 'Excluded figure produced a warning'
+  Assert-True (-not ($log -match "(?s)Cannot record backlink to 'target:filtered'")) 'Target-specific source filter was ignored'
+  Assert-True (-not ($log -match "(?s)Cannot record backlink[^\r\n]*(?:\r?\n[^\r\n]*)?context 'exercise'")) 'Excluded source produced a warning'
+  if ($mode -eq 'default') {
+   Assert-True ($log -match "(?s)Cannot record backlink.*?context 'theorem' has no label") 'Missing source type in warning'
+   Assert-True ($log.Contains('target:a')) 'Missing target label in warning'
+   Assert-True ($log -match "Cannot record backlink to 'target:forward'") 'Forward target was not checked against stored types'
+   $warningPattern = '(?m)^Package thw-backlinks Warning: Cannot record backlink[^\r\n]*(?:\r?\n[^\r\n]+)*?\r?\n\(thw-backlinks\)[ \t]+on input line ([0-9]+)\.'
+   $warnings = [regex]::Matches($log,$warningPattern)
+   Assert-True ($warnings.Count -eq $expectedCount) 'Missing editor-readable input line in warning'
+   $sourceLines = $source -split '\r?\n'
+   $firstWarningLine = [int]$warnings[0].Groups[1].Value
+   Assert-True ($sourceLines[$firstWarningLine - 1].Contains('Missing source:')) 'Warning points to the wrong source line'
+  }
+  $records = @(Get-Content -LiteralPath "$name.aux" | Where-Object { $_.StartsWith('\backlinkAuxRecord') })
+  Assert-True ($records.Count -eq 1) 'Missing-label diagnostics changed collected records'
+  Assert-True ($records[0] -eq '\backlinkAuxRecord{target:a}{theorem}{source:valid}') 'Incorrect labelled-source record'
+  Assert-True (-not $log.Contains('Backlinks have changed')) 'Warning data did not stabilize'
+  Write-Output "PASS $name"
+ }
+ Write-Output "All tests passed. Generated files: $testRoot"
+}
+finally {
+ $env:TEXMFCACHE = $previousCache
+ Pop-Location
+}
+
