@@ -244,7 +244,7 @@ Locally suspends collection of references.
 It does not affect printing or clear the current context.
 At the end of the group, collection resumes with its previous state.
 
-The package automatically suspends collection while printing backlinks, while calling the original reference commands internally, and while reading standard tables of contents/lists via LaTeX's internal starttoc command.
+The package automatically suspends collection while printing backlinks, while calling the original ref, cref and Cref commands internally, and while reading standard tables of contents/lists via LaTeX's internal starttoc command.
 References in custom repeated material should be surrounded by backlinksuspend as above.
 
 Special reference commands can register a relation explicitly:
@@ -325,7 +325,10 @@ The definition's backlinks list the theorem first, followed by the two lemmas, e
   Further runs may be needed until ordinary references and pagination stabilize.
 - Records are written immediately to the normal .aux file, without page numbers.
   The public commands backlinkAuxLabel and backlinkAuxRecord are reserved for that file format; documents should not call them directly.
-- The instrumented commands are ref, cref and Cref.
+- The instrumented commands are ref, cref, Cref, and the label form of hyperref.
+  A link written as `\hyperref[label]{text}` records its label as a target.
+  References inside the link text are also collected.
+  The four-argument hyperref form does not itself record a target.
   Their starred forms are preserved when supported by the original command (normally with hyperref).
   pageref, crefrange, Crefrange and other reference variants are not instrumented.
   A custom command that calls an instrumented command is normally captured too.

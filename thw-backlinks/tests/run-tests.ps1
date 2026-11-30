@@ -125,8 +125,11 @@ try {
    Assert-True ($sourceLines[$firstWarningLine - 1].Contains('Missing source:')) 'Warning points to the wrong source line'
   }
   $records = @(Get-Content -LiteralPath "$name.aux" | Where-Object { $_.StartsWith('\backlinkAuxRecord') })
-  Assert-True ($records.Count -eq 1) 'Missing-label diagnostics changed collected records'
-  Assert-True ($records[0] -eq '\backlinkAuxRecord{target:a}{theorem}{source:valid}') 'Incorrect labelled-source record'
+  Assert-True ($records.Count -eq 2) 'Expected the labelled link and the distinct reference in its text'
+  Assert-True ($records[0] -eq '\backlinkAuxRecord{target:b}{theorem}{source:valid}') 'Incorrect labelled link record'
+  Assert-True ($records[1] -eq '\backlinkAuxRecord{target:a}{theorem}{source:valid}') 'Incorrect reference from link text'
+  $pdfText = (& pdftotext -layout "$name.pdf" -) -join ' '
+  Assert-True ($pdfText.Contains('Legacy link')) 'Four-argument hyperref lost its link text'
   Assert-True (-not $log.Contains('Backlinks have changed')) 'Warning data did not stabilize'
   Write-Output "PASS $name"
  }

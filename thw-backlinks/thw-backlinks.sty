@@ -82,6 +82,7 @@
 \tl_new:N \l_thwbl_type_tl % Expanded type for registration or a source record.
 \tl_new:N \l_thwbl_source_tl % Expanded label for registration or a source record.
 \tl_new:N \l_thwbl_key_tl % Triple used to deduplicate the current record.
+\clist_new:N \l_thwbl_link_targets_clist % Targets already captured around the current link text.
 \tl_new:N \l_thwbl_warning_type_tl % Registered target type for a missing-label warning.
 \clist_new:N \l_thwbl_warning_from_clist % Effective source filter for that target.
 
@@ -189,7 +190,8 @@
 		\tl_if_blank:VF \l_thwbl_type_tl {
 			\tl_if_blank:VTF \l_thwbl_source_tl {
 				\bool_if:NT \g_thwbl_warn_unlabelled_bool {
-					\__thwbl_warn_unlabelled:
+					\clist_if_in:NVF \l_thwbl_link_targets_clist \l_thwbl_target_tl
+						{\__thwbl_warn_unlabelled:}
 				}
 			}{
 				% Self-references do not produce a useful backlink.
@@ -246,7 +248,7 @@
 % Install after hyperref/cleveref have finished their begin-document setup.
 % NewCommandCopy preserves robust-command and document-command implementations.
 % Saved __thwbl_original_* commands provide the underlying output unchanged.
-% Wrappers capture once, then suspend collection during the original call.
+% The ref and cref wrappers suspend collection during the original call.
 \cs_new_protected:Npn \__thwbl_install: {
 	\NewCommandCopy \__thwbl_original_ref \ref
 	\RenewDocumentCommand{\ref}{s m}{
@@ -268,12 +270,31 @@
 			\group_end:
 		}
 	}
+	\cs_if_exist:NT \hyperref {
+		\NewCommandCopy \__thwbl_original_hyperref \hyperref
+		\RenewDocumentCommand{\hyperref}{o}{
+			\IfNoValueTF{##1}
+				{\__thwbl_original_hyperref}
+				{\__thwbl_label_hyperref:nn {##1}}
+		}
+	}
 	% References replayed from tables of contents/lists are not new occurrences.
 	\NewCommandCopy \__thwbl_original_starttoc \@starttoc
 	\RenewDocumentCommand{\@starttoc}{m}{
 		\group_begin:
 			\backlinksuspend
 			\__thwbl_original_starttoc{##1}
+		\group_end:
+	}
+}
+% Keep collection active in the link text. Only repeated warnings for
+% the enclosing link's target are suppressed there.
+\cs_new_protected:Npn \__thwbl_label_hyperref:nn #1#2 {
+	\__thwbl_capture:n {#1}
+	\__thwbl_original_hyperref[{#1}]{
+		\group_begin:
+			\exp_args:NNe \clist_put_right:Nn \l_thwbl_link_targets_clist {#1}
+			#2
 		\group_end:
 	}
 }
