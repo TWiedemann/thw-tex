@@ -12,14 +12,14 @@ $fixture = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'backlinks.tex') -R
 $options = 'cleveref,backlinks-for={definition,lemma,theorem},backlinks-from={lemma,theorem},backlinks-from/definition={theorem,lemma,example},backlinks-from/lemma={}'
 $expectedGroups = @('BACKLINK-GROUP:thm:a','BACKLINK-GROUP:lem:a,lem:b','BACKLINK-GROUP:ex:a','BACKLINK-GROUP:thm:a','BACKLINK-GROUP:lem:a','BACKLINK-GROUP:lem:a','BACKLINK-GROUP:lem:b')
 $expectedRecords = @(
- '\backlinkAuxRecord{def:a}{lemma}{lem:a}',
- '\backlinkAuxRecord{def:b}{lemma}{lem:a}',
- '\backlinkAuxRecord{def:c}{lemma}{lem:a}',
- '\backlinkAuxRecord{def:a}{theorem}{thm:a}',
- '\backlinkAuxRecord{def:b}{theorem}{thm:a}',
- '\backlinkAuxRecord{def:a}{lemma}{lem:b}',
- '\backlinkAuxRecord{thm:a}{lemma}{lem:b}',
- '\backlinkAuxRecord{def:a}{example}{ex:a}'
+ '\backlinkAuxRecord{def:a}{lem:a}',
+ '\backlinkAuxRecord{def:b}{lem:a}',
+ '\backlinkAuxRecord{def:c}{lem:a}',
+ '\backlinkAuxRecord{def:a}{thm:a}',
+ '\backlinkAuxRecord{def:b}{thm:a}',
+ '\backlinkAuxRecord{def:a}{lem:b}',
+ '\backlinkAuxRecord{thm:a}{lem:b}',
+ '\backlinkAuxRecord{def:a}{ex:a}'
 )
 function Invoke-Compile([string]$engine, [string]$name) {
  & $engine -interaction=batchmode -halt-on-error "-output-directory=$testRoot" (Join-Path $testRoot "$name.tex") | Out-Null
@@ -81,7 +81,7 @@ try {
   Set-Content -LiteralPath "$variant.tex" -Value $removed -Encoding UTF8
   Invoke-Compile $engine $variant
   Assert-True ((Read-Log $variant).Contains('Backlinks have changed')) "Missing removal rerun warning"
-  Assert-True (-not (Get-Content -LiteralPath $auxPath -Raw).Contains('\backlinkAuxRecord{def:a}{example}{ex:a}')) "Deleted reference survived in aux"
+  Assert-True (-not (Get-Content -LiteralPath $auxPath -Raw).Contains('\backlinkAuxRecord{def:a}{ex:a}')) "Deleted reference survived in aux"
   Invoke-Compile $engine $variant
   Assert-True (-not (Read-Log $variant).Contains('Backlinks have changed')) "Removal did not stabilize"
   $log = Read-Log $variant
@@ -124,6 +124,39 @@ try {
   Assert-True ($pdfText.Contains('Plain B: 3, 4.')) 'Incorrect target-specific filtering'
   Write-Output "PASS $mode"
  }
+ # A label has one canonical type, including in conflicting contexts.
+ $typeFixture = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'types.tex') -Raw
+ foreach ($mode in @('types-plain','types-cleveref')) {
+  $cleverPackage = if ($mode -eq 'types-cleveref') { '\usepackage[sort]{cleveref}' } else { '' }
+  $cleverOption = if ($mode -eq 'types-cleveref') { 'cleveref,' } else { '' }
+  $source = $typeFixture.Replace('% CLEVER-PACKAGE',$cleverPackage).Replace('% CLEVER-OPTION',$cleverOption)
+  Set-Content -LiteralPath "$mode.tex" -Value $source -Encoding UTF8
+  Invoke-Compile 'pdflatex' $mode
+  Invoke-Compile 'pdflatex' $mode
+  $log = Read-Log $mode
+  $diagnostics = $log -replace '\r?\n\(thw-backlinks\)\s+', ' '
+  Assert-True ($diagnostics -match "already registered as 'lemma'") 'Missing conflicting type diagnostic'
+  Assert-True ($diagnostics -match "unregistered source 'source:unknown'") 'Missing unregistered source diagnostic'
+  Assert-True ($log.Contains('PASS:CANONICAL-TYPE') -and -not $log.Contains('FAIL:')) 'Conflicting source type was used'
+  $aux = Get-Content -LiteralPath "$mode.aux" -Raw
+  $records = @([regex]::Matches($aux,'(?m)^\\backlinkAuxRecord[^\r\n]+') | ForEach-Object Value)
+  $expected = @('\backlinkAuxRecord{target:a}{source:a}','\backlinkAuxRecord{target:a}{source:b}','\backlinkAuxRecord{source:a}{source:b}')
+  Assert-True (($records -join '|') -ceq ($expected -join '|')) 'Incorrect record pairs'
+  $pdfText = (& pdftotext -layout "$mode.pdf" -) -join ' '
+  $expectedTarget = if ($mode -eq 'types-cleveref') { 'Target list: lemmas 2, 3.' } else { 'Target list: 2, 3.' }
+  $expectedSource = if ($mode -eq 'types-cleveref') { 'Source list: lemma 3.' } else { 'Source list: 3.' }
+  Assert-True ($pdfText.Contains($expectedTarget) -and $pdfText.Contains($expectedSource)) 'Canonical target or source type was ignored'
+  # Simulate an old auxiliary file with redundant and conflicting relation types.
+  $legacy = [regex]::Replace($aux,'(\\backlinkAuxRecord\{[^{}]+\})(\{[^{}]+\})','$1{theorem}$2')
+  $legacy = $legacy.Replace('\backlinkAuxRecord{target:a}{theorem}{source:a}', "\backlinkAuxRecord{target:a}{theorem}{source:a}" + [Environment]::NewLine + '\backlinkAuxRecord{target:a}{lemma}{source:a}')
+  Set-Content -LiteralPath "$mode.aux" -Value $legacy -NoNewline -Encoding ASCII
+  Invoke-Compile 'pdflatex' $mode
+  $pdfText = (& pdftotext -layout "$mode.pdf" -) -join ' '
+  Assert-True ($pdfText.Contains($expectedTarget) -and $pdfText.Contains($expectedSource)) 'Legacy auxiliary data was not converted'
+  $newAux = Get-Content -LiteralPath "$mode.aux" -Raw
+  Assert-True ($newAux -ceq $aux) 'Legacy auxiliary file was not rewritten as pairs'
+  Write-Output "PASS $mode and legacy migration"
+ }
  # A conditional branch must permit tcblower outside its own temporary group.
  Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'layout.tex') -Destination (Join-Path $testRoot 'layout.tex')
  Invoke-Compile 'pdflatex' 'layout'
@@ -164,8 +197,8 @@ try {
   }
   $records = @(Get-Content -LiteralPath "$name.aux" | Where-Object { $_.StartsWith('\backlinkAuxRecord') })
   Assert-True ($records.Count -eq 2) 'Expected the labelled link and the distinct reference in its text'
-  Assert-True ($records[0] -eq '\backlinkAuxRecord{target:b}{theorem}{source:valid}') 'Incorrect labelled link record'
-  Assert-True ($records[1] -eq '\backlinkAuxRecord{target:a}{theorem}{source:valid}') 'Incorrect reference from link text'
+  Assert-True ($records[0] -eq '\backlinkAuxRecord{target:b}{source:valid}') 'Incorrect labelled link record'
+  Assert-True ($records[1] -eq '\backlinkAuxRecord{target:a}{source:valid}') 'Incorrect reference from link text'
   $pdfText = (& pdftotext -layout "$name.pdf" -) -join ' '
   Assert-True ($pdfText.Contains('Legacy link')) 'Four-argument hyperref lost its link text'
   Assert-True (-not $log.Contains('Backlinks have changed')) 'Warning data did not stabilize'

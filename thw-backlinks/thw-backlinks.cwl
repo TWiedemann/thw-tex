@@ -44,7 +44,7 @@ backlinks-from/miscthm=
 \backlinkproofcontext
 
 # Explicit relations and output
-\backlinkrecord{target%ref}{source type}{source%ref}
+\backlinkrecord{target%ref}{source%ref}
 \ifbacklinkexists{target%ref}{code if present}{code if absent}
 \ifbacklinkexists[type]{target%ref}{code if present}{code if absent}
 \backlinkprint{target%ref}
@@ -53,5 +53,5 @@ backlinks-from/miscthm=
 
 # Auxiliary-file commands: recognised, but not offered for insertion.
 \backlinkAuxLabel{label%ref}{type}#S
-\backlinkAuxRecord{target%ref}{source type}{source%ref}#S
+\backlinkAuxRecord{target%ref}{source%ref}#S
 

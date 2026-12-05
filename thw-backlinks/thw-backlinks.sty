@@ -44,6 +44,10 @@
 	{Backlinks~have~changed.~Rerun~LaTeX~to~get~them~right.}
 \msg_new:nnn {thw-backlinks}{unknown-type}
 	{No~type~is~known~for~label~'#1'.~Register~it~or~supply~the~optional~type.}
+\msg_new:nnn {thw-backlinks}{conflicting-type}
+	{Label~'#1'~is~already~registered~as~'#2';~ignoring~type~'#3'.}
+\msg_new:nnn {thw-backlinks}{unknown-source}
+	{Cannot~record~backlink~from~unregistered~source~'#1'.}
 % #1: source type, #2: target label. Use the standard LaTeX warning format
 % ("on input line N.").
 \cs_new_protected:Npn \__thwbl_unlabelled_warning:nn #1#2 {
@@ -87,9 +91,9 @@
 
 %%% ----- Context and data -----
 
-\tl_new:N \l_thwbl_context_type_tl % Source type of references in the current group.
+\tl_new:N \l_thwbl_context_type_tl % Type of an unlabelled context, for warnings only.
 \tl_new:N \l_thwbl_context_label_tl % Source label; empty means no collection.
-\tl_new:N \g_thwbl_last_type_tl % Type of the last completed statement.
+\tl_new:N \g_thwbl_last_type_tl % Type of the last statement if unlabelled.
 \tl_new:N \g_thwbl_last_label_tl % Its label, used when a proof starts.
 \bool_new:N \l_thwbl_suspended_bool % Locally suppress automatic/explicit records.
 \bool_new:N \g_thwbl_document_bool % Registration/collection is active in the body.
@@ -97,8 +101,8 @@
 \bool_gset_true:N \g_thwbl_read_aux_bool
 
 % Old data is used for printing; new data is used for writing and comparison.
-% A record key is a stringified triple {target label}{source type}{source label}.
-\prop_new:N \g_thwbl_old_records_prop % Record key -> original triple for filtering.
+% A record key is a pair {target label}{source label}.
+\prop_new:N \g_thwbl_old_records_prop % Set of record keys from the previous run.
 \prop_new:N \g_thwbl_new_records_prop % Set of record keys already written this run.
 \prop_new:N \g_thwbl_old_types_prop % Label -> type, read from the previous run.
 \prop_new:N \g_thwbl_new_types_prop % Label -> type, registered in this run.
@@ -106,9 +110,9 @@
 \seq_new:N \g_thwbl_old_events_seq % Previous ordered label/record events.
 \seq_new:N \g_thwbl_new_events_seq % Current events; compare to detect rerun needs.
 \tl_new:N \l_thwbl_target_tl % Expanded target label for the record being added.
-\tl_new:N \l_thwbl_type_tl % Expanded type for registration or a source record.
+\tl_new:N \l_thwbl_type_tl % Expanded type for registration or filtering.
 \tl_new:N \l_thwbl_source_tl % Expanded label for registration or a source record.
-\tl_new:N \l_thwbl_key_tl % Triple used to deduplicate the current record.
+\tl_new:N \l_thwbl_key_tl % Label pair used to deduplicate the current record.
 \clist_new:N \l_thwbl_link_targets_clist % Targets already captured around the current link text.
 \tl_new:N \l_thwbl_warning_type_tl % Registered target type for a missing-label warning.
 \clist_new:N \l_thwbl_warning_from_clist % Effective source filter for that target.
@@ -124,13 +128,35 @@
 		\seq_gput_right:Nn \g_thwbl_old_events_seq {{label}{#1}{#2}}
 	}
 }
-% #1: target label, #2: source type, #3: source label; restore a relation.
-\NewDocumentCommand{\backlinkAuxRecord}{m m m}{
+% #1: target label, #2: source label; restore a relation once.
+\cs_new_protected:Npn \__thwbl_aux_record:nn #1#2 {
 	\bool_if:NT \g_thwbl_read_aux_bool {
-		\prop_gput:Nnn \g_thwbl_old_records_prop {{#1}{#2}{#3}} {{#1}{#2}{#3}}
-		\seq_gput_right:Nn \g_thwbl_old_events_seq {{record}{#1}{#2}{#3}}
+		\prop_if_in:NnF \g_thwbl_old_records_prop {{#1}{#2}} {
+			\prop_gput:Nnn \g_thwbl_old_records_prop {{#1}{#2}} {}
+			\seq_gput_right:Nn \g_thwbl_old_events_seq {{record}{#1}{#2}}
+		}
 	}
 }
+% Read legacy triples as label pairs, discarding the redundant source type.
+\cs_new_protected:Npn \__thwbl_aux_legacy:nnn #1#2#3 {
+	\__thwbl_aux_record:nn {#1}{#3}
+}
+\NewDocumentCommand{\backlinkAuxRecord}{m m}{
+	\peek_meaning:NTF \c_group_begin_token
+		{\__thwbl_aux_legacy:nnn {#1}{#2}}
+		{\__thwbl_aux_record:nn {#1}{#2}}
+}
+
+% Look up a label's canonical type, preferring this run's registration.
+\prg_new_protected_conditional:Npnn \__thwbl_get_type:nN #1#2 {T,F,TF} {
+	\prop_get:NnNTF \g_thwbl_new_types_prop {#1} #2
+		{\prg_return_true:}
+		{
+			\prop_get:NnNTF \g_thwbl_old_types_prop {#1} #2
+				{\prg_return_true:}{\prg_return_false:}
+		}
+}
+\prg_generate_conditional_variant:Nnn \__thwbl_get_type:nN {VN}{T,F,TF}
 
 % Write #1 unexpanded to the active .aux stream unless \nofiles is in effect.
 % Write immediately: the context is known now and no page number is needed.
@@ -145,7 +171,12 @@
 	\tl_set:Ne \l_thwbl_source_tl {#2}
 	\tl_if_blank:VF \l_thwbl_source_tl {
 		\tl_if_blank:VF \l_thwbl_type_tl {
-			\prop_if_in:NVF \g_thwbl_new_types_prop \l_thwbl_source_tl {
+			\prop_get:NVNTF \g_thwbl_new_types_prop \l_thwbl_source_tl \l_tmpa_tl {
+				\tl_if_eq:NNF \l_tmpa_tl \l_thwbl_type_tl {
+					\msg_warning:nneee {thw-backlinks}{conflicting-type}
+						{\l_thwbl_source_tl}{\l_tmpa_tl}{\l_thwbl_type_tl}
+				}
+			}{
 				\prop_gput:NVV \g_thwbl_new_types_prop \l_thwbl_source_tl \l_thwbl_type_tl
 				\seq_gput_right:Ne \g_thwbl_new_events_seq
 					{{label}{\exp_not:V \l_thwbl_source_tl}{\exp_not:V \l_thwbl_type_tl}}
@@ -163,9 +194,13 @@
 }
 % #1: type, #2: label; select a local source context and register its type.
 \NewDocumentCommand{\backlinksetcontext}{m m}{
-	\tl_set:Ne \l_thwbl_context_type_tl {#1}
 	\tl_set:Ne \l_thwbl_context_label_tl {#2}
-	\backlinkregister{#1}{#2}
+	\tl_if_blank:VTF \l_thwbl_context_label_tl
+		{\tl_set:Ne \l_thwbl_context_type_tl {#1}}
+		{
+			\tl_clear:N \l_thwbl_context_type_tl
+			\backlinkregister{#1}{#2}
+		}
 }
 % Clear the local source context, hiding any inherited outer context.
 \NewDocumentCommand{\backlinkclearcontext}{}{
@@ -178,57 +213,52 @@
 % The caller remembers statements at their END, including unlabelled ones.
 % #1: type, #2: label; expand and remember globally, including empty values.
 \NewDocumentCommand{\backlinkremember}{m m}{
-	\tl_gset:Ne \g_thwbl_last_type_tl {#1}
 	\tl_gset:Ne \g_thwbl_last_label_tl {#2}
+	\tl_if_blank:VTF \g_thwbl_last_label_tl
+		{\tl_gset:Ne \g_thwbl_last_type_tl {#1}}
+		{
+			\tl_gclear:N \g_thwbl_last_type_tl
+			% Normally registered when the statement began.
+			\prop_if_in:NVF \g_thwbl_new_types_prop \g_thwbl_last_label_tl
+				{\backlinkregister{#1}{#2}}
+		}
 }
 % Copy the remembered statement into the local context without changing it.
 \NewDocumentCommand{\backlinkproofcontext}{}{
-	\exp_args:NVV \backlinksetcontext \g_thwbl_last_type_tl \g_thwbl_last_label_tl
+	\tl_set_eq:NN \l_thwbl_context_type_tl \g_thwbl_last_type_tl
+	\tl_set_eq:NN \l_thwbl_context_label_tl \g_thwbl_last_label_tl
 }
 
 % Warn only if the current target/source pair is enabled by the output filters.
 % Unknown targets are skipped; forward targets become known from the next .aux read.
 \cs_new_protected:Npn \__thwbl_warn_unlabelled: {
 	\group_begin:
-		\prop_get:NVNF \g_thwbl_new_types_prop
-			\l_thwbl_target_tl \l_thwbl_warning_type_tl {
-			\prop_get:NVNF \g_thwbl_old_types_prop
-				\l_thwbl_target_tl \l_thwbl_warning_type_tl {
-				\tl_clear:N \l_thwbl_warning_type_tl
-			}
-		}
+		\__thwbl_get_type:VNF \l_thwbl_target_tl \l_thwbl_warning_type_tl
+			{\tl_clear:N \l_thwbl_warning_type_tl}
 		\clist_if_in:NVT \g_thwbl_for_clist \l_thwbl_warning_type_tl {
 			\prop_get:NVNTF \g_thwbl_from_prop \l_thwbl_warning_type_tl \l_tmpa_tl
 				{\clist_set:NV \l_thwbl_warning_from_clist \l_tmpa_tl}
 				{\clist_set_eq:NN \l_thwbl_warning_from_clist \g_thwbl_from_clist}
-			\clist_if_in:NVT \l_thwbl_warning_from_clist \l_thwbl_type_tl {
+			\clist_if_in:NVT \l_thwbl_warning_from_clist \l_thwbl_context_type_tl {
 				\exp_args:NVV \__thwbl_unlabelled_warning:nn
-					\l_thwbl_type_tl \l_thwbl_target_tl
+					\l_thwbl_context_type_tl \l_thwbl_target_tl
 			}
 		}
 	\group_end:
 }
 
-% #1: target label, #2: source type, #3: source label; expand and write once.
-% Ignore empty targets/types and self-references; warn for missing source labels.
-% Valid records are filtered at output; missing-label warnings use current filters.
-\cs_new_protected:Npn \__thwbl_record:nnn #1#2#3 {
+% #1: target label, #2: registered source label; expand and write once.
+% Ignore empty labels and self-references; reject unregistered sources.
+\cs_new_protected:Npn \__thwbl_record:nn #1#2 {
 	\tl_set:Ne \l_thwbl_target_tl {#1}
-	\tl_set:Ne \l_thwbl_type_tl {#2}
-	\tl_set:Ne \l_thwbl_source_tl {#3}
+	\tl_set:Ne \l_thwbl_source_tl {#2}
 	\tl_if_blank:VF \l_thwbl_target_tl {
-		\tl_if_blank:VF \l_thwbl_type_tl {
-			\tl_if_blank:VTF \l_thwbl_source_tl {
-				\bool_if:NT \g_thwbl_warn_unlabelled_bool {
-					\clist_if_in:NVF \l_thwbl_link_targets_clist \l_thwbl_target_tl
-						{\__thwbl_warn_unlabelled:}
-				}
-			}{
+		\tl_if_blank:VF \l_thwbl_source_tl {
+			\prop_if_in:NVTF \g_thwbl_new_types_prop \l_thwbl_source_tl {
 				% Self-references do not produce a useful backlink.
 				\tl_if_eq:NNF \l_thwbl_target_tl \l_thwbl_source_tl {
 					\tl_set:Ne \l_thwbl_key_tl {
 						{\exp_not:V \l_thwbl_target_tl}
-						{\exp_not:V \l_thwbl_type_tl}
 						{\exp_not:V \l_thwbl_source_tl}
 					}
 					\prop_if_in:NVF \g_thwbl_new_records_prop \l_thwbl_key_tl {
@@ -240,14 +270,14 @@
 						}
 					}
 				}
-			}
+			}{\msg_warning:nnV {thw-backlinks}{unknown-source}\l_thwbl_source_tl}
 		}
 	}
 }
 % Explicit relation with the same arguments; observe body/suspension guards.
-\NewDocumentCommand{\backlinkrecord}{m m m}{
+\NewDocumentCommand{\backlinkrecord}{m m}{
 	\bool_if:NT \g_thwbl_document_bool {
-		\bool_if:NF \l_thwbl_suspended_bool {\__thwbl_record:nnn {#1}{#2}{#3}}
+		\bool_if:NF \l_thwbl_suspended_bool {\__thwbl_record:nn {#1}{#2}}
 	}
 }
 
@@ -266,8 +296,17 @@
 				}
 				\bool_if:NF \l_thwbl_suspended_bool {
 					\clist_map_inline:en {#1}{
-						\__thwbl_record:nnn {##1}
-							{\l_thwbl_context_type_tl}{\l_thwbl_context_label_tl}
+						\tl_if_blank:VTF \l_thwbl_context_label_tl {
+							\tl_if_blank:VF \l_thwbl_context_type_tl {
+								\bool_if:NT \g_thwbl_warn_unlabelled_bool {
+									\tl_set:Nn \l_thwbl_target_tl {##1}
+									\tl_if_blank:VF \l_thwbl_target_tl {
+										\clist_if_in:NVF \l_thwbl_link_targets_clist \l_thwbl_target_tl
+											{\__thwbl_warn_unlabelled:}
+									}
+								}
+							}
+						}{\__thwbl_record:nn {##1}{\l_thwbl_context_label_tl}}
 					}
 				}
 			\group_end:
@@ -336,7 +375,7 @@
 	\bool_gset_false:N \g_thwbl_read_aux_bool
 	% An old .aux file remains readable if this package is later removed.
 	\__thwbl_write:n {\providecommand\backlinkAuxLabel[2]{}}
-	\__thwbl_write:n {\providecommand\backlinkAuxRecord[3]{}}
+	\__thwbl_write:n {\providecommand\backlinkAuxRecord[2]{}}
 	\bool_if:NT \g_thwbl_cleveref_bool {
 		\cs_if_exist:NF \cref {\msg_error:nn {thw-backlinks}{missing-cleveref}}
 	}
@@ -367,63 +406,44 @@
 	\bool_if:NTF \g_thwbl_cleveref_bool {;\space}{,\space}
 }
 
-% #1: target label, #2: source type, #3: source label from an old record.
+% #1: target label, #2: source label from an old record.
 % Add the source label once if target and current group type both match.
-\cs_new_protected:Npn \__thwbl_collect:nnn #1#2#3 {
+\cs_new_protected:Npn \__thwbl_collect:nn #1#2 {
 	\tl_if_eq:VnT \l_thwbl_print_target_tl {#1}{
-		\tl_if_eq:VnT \l_thwbl_group_type_tl {#2}{
-			\clist_if_in:NnF \l_thwbl_group_clist {#3}{
-				\clist_put_right:Nn \l_thwbl_group_clist {#3}
+		\__thwbl_get_type:nNT {#2}\l_thwbl_type_tl {
+			\tl_if_eq:NNT \l_thwbl_group_type_tl \l_thwbl_type_tl {
+				\clist_put_right:Nn \l_thwbl_group_clist {#2}
 			}
 		}
 	}
 }
-% #1: target label, #2: source type, #3: source label.
-% Collect each permitted source once, without grouping by type.
-\cs_new_protected:Npn \__thwbl_collect_ref:nnn #1#2#3 {
-	\tl_if_eq:VnT \l_thwbl_print_target_tl {#1}{
-		\clist_if_in:NnT \l_thwbl_print_from_clist {#2}{
-			\clist_if_in:NnF \l_thwbl_group_clist {#3}{
-				\clist_put_right:Nn \l_thwbl_group_clist {#3}
-			}
-		}
-	}
+% Process only relation events, keeping their original order within a group.
+\cs_new_protected:Npn \__thwbl_collect_event:n #1 {
+	\str_if_eq:nnTF {#1}{record}{\__thwbl_collect:nn}{\use_none:nn}
 }
-% Order permitted sources by their registration, not by reference occurrence.
-% Explicit records without a registration follow in record order.
-\cs_new_protected:Npn \__thwbl_collect_ref_event:n #1 {
-	\str_if_eq:nnTF {#1}{record}{\__thwbl_collect_ref:nnn}{\use_none:nn}
-}
+% Iterate registered sources in document order, selecting permitted relations.
 \cs_new_protected:Npn \__thwbl_prepare_refs: {
-	\clist_clear:N \l_thwbl_group_clist
-	\seq_map_inline:Nn \g_thwbl_old_events_seq {
-		\__thwbl_collect_ref_event:n ##1
-	}
 	\seq_map_inline:Nn \g_thwbl_old_labels_seq {
-		\clist_if_in:NnT \l_thwbl_group_clist {##1}{
-			\seq_put_right:Nn \l_thwbl_groups_seq {##1}
-			\clist_remove_all:Nn \l_thwbl_group_clist {##1}
+		\prop_if_in:NeT \g_thwbl_old_records_prop
+			{{\exp_not:V \l_thwbl_print_target_tl}{\exp_not:n {##1}}}{
+			\__thwbl_get_type:nNT {##1}\l_thwbl_type_tl {
+				\clist_if_in:NVT \l_thwbl_print_from_clist \l_thwbl_type_tl {
+					\seq_put_right:Nn \l_thwbl_groups_seq {##1}
+				}
+			}
 		}
 	}
-	\clist_map_inline:Nn \l_thwbl_group_clist {
-		\seq_put_right:Nn \l_thwbl_groups_seq {##1}
-	}
 }
-% #1: optional target type (empty means infer from registered labels).
+% #1: fallback target type (used only if the label is not registered).
 % #2: target label; prepare groups or individual labels from old records.
 % Prefer current type registrations; a specific source list overrides the default.
 \cs_new_protected:Npn \__thwbl_prepare:nn #1#2 {
 	\seq_clear:N \l_thwbl_groups_seq
 	\tl_set:Ne \l_thwbl_print_target_tl {#2}
-	\tl_set:Ne \l_thwbl_print_type_tl {#1}
-	\tl_if_blank:VT \l_thwbl_print_type_tl {
-		\prop_get:NVNF \g_thwbl_new_types_prop
-			\l_thwbl_print_target_tl \l_thwbl_print_type_tl {
-			\prop_get:NVNF \g_thwbl_old_types_prop
-				\l_thwbl_print_target_tl \l_thwbl_print_type_tl {
-				\tl_clear:N \l_thwbl_print_type_tl
-				\msg_warning:nnV {thw-backlinks}{unknown-type}\l_thwbl_print_target_tl
-			}
+	\__thwbl_get_type:VNF \l_thwbl_print_target_tl \l_thwbl_print_type_tl {
+		\tl_set:Ne \l_thwbl_print_type_tl {#1}
+		\tl_if_blank:VT \l_thwbl_print_type_tl {
+			\msg_warning:nnV {thw-backlinks}{unknown-type}\l_thwbl_print_target_tl
 		}
 	}
 	\clist_if_in:NVT \g_thwbl_for_clist \l_thwbl_print_type_tl {
@@ -436,8 +456,8 @@
 			\clist_map_inline:Nn \l_thwbl_print_from_clist {
 				\tl_set:Nn \l_thwbl_group_type_tl {##1}
 				\clist_clear:N \l_thwbl_group_clist
-				\prop_map_inline:Nn \g_thwbl_old_records_prop {
-					\__thwbl_collect:nnn ####2
+				\seq_map_inline:Nn \g_thwbl_old_events_seq {
+					\__thwbl_collect_event:n ####1
 				}
 				\clist_if_empty:NF \l_thwbl_group_clist {
 					\seq_put_right:NV \l_thwbl_groups_seq \l_thwbl_group_clist

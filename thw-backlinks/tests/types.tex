@@ -1,0 +1,33 @@
+\documentclass{article}
+\usepackage{amsthm}
+% CLEVER-PACKAGE
+\usepackage[% CLEVER-OPTION
+ backlinks-for={definition,lemma},
+ backlinks-from={lemma},
+ backlinks-from/definition={lemma}
+]{thw-backlinks}
+\newtheorem{definition}{Definition}
+\newtheorem{lemma}[definition]{Lemma}
+\begin{document}
+\begin{definition}\label{target:a}
+ \backlinkregister{definition}{target:a}Target.
+\end{definition}
+\begin{lemma}\label{source:a}
+ \backlinkregister{lemma}{source:a}
+ \backlinksetcontext{theorem}{source:a}
+ Conflicting context: \ref{target:a}.
+ \backlinksetcontext{}{source:a}
+ Same registered source: \ref{target:a}.
+\end{lemma}
+\begin{lemma}\label{source:b}
+ \backlinkregister{lemma}{source:b}Explicit source.
+\end{lemma}
+\backlinkrecord{target:a}{source:a}
+\backlinkrecord{target:a}{source:b}
+\backlinkrecord{source:a}{source:b}
+\backlinkrecord{target:a}{source:unknown}
+Target list: \backlinkprint[theorem]{target:a}.\par
+Source list: \backlinkprint[theorem]{source:a}.\par
+\backlinksetup{backlinks-from/definition={theorem}}
+\ifbacklinkexists{target:a}{\typeout{FAIL:WRONG-SOURCE-TYPE}}{\typeout{PASS:CANONICAL-TYPE}}
+\end{document}

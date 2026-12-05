@@ -50,34 +50,38 @@ This affects all backlinks that are printed afterwards.
 
 # Context and labels
 
-The "current context" consists of a *source type* and a *source label*.
-All references with `\ref`, `\cref`, `\Cref` and `\href` are associated
-with the *source type* and *source label* of the current context.
-The backlink list of a label X consists of all labels Y for which there exists
-a reference to X with source label Y and source type of X in the list of 
+The "current context" identifies the source label of references made with `\ref`, `\cref`, `\Cref` and `\hyperref[label]{text}`.
+Each registered label has a single type, regardless of whether it is used as a source or a target.
+The backlink list of a label X consists of all permitted source labels Y for which a reference from Y to X was recorded.
+For an unlabelled context, only its type is retained, allowing the package to diagnose missing source labels.
 
 ### `\backlinkregister{type}{label}`
 
-Associates the `label` with `type`, which is then considered to be the "target type"
-of `label`.
-Each label has at most one target type, and this setting is global
-for the whole document.
+Globally associates the `label` with `type`.
 A "type" can be any identifier, but usually it is the name of the environment
 associated to `label`.
-When backlinks to `label` are printed, the `type` of `label` determines which
-source types are considered:
-Namely, the ones set with `backlinks-from/type`, or with the default `backlinks-from`
-`backlinks-from/type` was not specified.
+The type of a label X determines the backlink list of X as follows:
+- If the type of X does not appear in the list `backlinks-for`, then the backlink
+list of X is always empty. Thus the type of X serves as its *target type*.
+- If a reference to a label X occurs within the context (see below) of a label Y,
+then Y appears in the backlink list of X if the type of Y appears in the list 
+`backlinks-from/type_of_X` (or in the default list `backlinks-from` if
+`backlinks-from/type_of_X` does not exist).
+Thus the type of Y serves as its *source type*.
+
+If this command is called a second time with the same label, then it is ignored
+and a warning is given if the new registration conflicts with the old one.
 
 Label and type arguments may be macros; their values are expanded when supplied.
-
-This command does not affect the current context.
 
 
 ### `\backlinksetcontext{type}{label}`
 
 Sets the context to which subsequent reference occurrences belong.
 It also registers the association between label and type.
+For a labelled context, the type is taken from the label's registration, not stored separately in the context.
+An empty type is sufficient if the label has already been registered in the current compilation.
+For an unlabelled context, the supplied type is retained only for missing-label warnings.
 It does not create a LaTeX label or step a counter: the caller must do that separately, as in the following example.
 
 ```latex
@@ -97,11 +101,11 @@ Every tracked statement should set a context, even if its type is not currently 
 This prevents references in an inner statement from being attributed to an outer statement.
 The package records all contexts and filters them at output time.
 
-A context with an empty type or an empty label records no references.
+A context with an empty label records no references.
 If the source type is nonempty but its label is empty, a reference generates a warning only if the registered target type is in backlinks-for and the source type is in that target's effective backlinks-from list.
 The warning contains the source type, target label and input line.
 Its source location uses LaTeX's standard "on input line N." format so editors can extract the line number for navigation.
-This also applies to proofs which inherit an unlabelled statement's context and to explicit backlinkrecord calls with a missing source label.
+This also applies to proofs which inherit an unlabelled statement's context.
 The current filters are applied when the reference occurs, including target-specific overrides and empty source lists.
 Excluded source or target types and targets without a registered type do not generate these warnings.
 Target types are obtained from registrations in the current run or from the previous run; a forward target may therefore first generate a warning on the next compilation.
@@ -138,6 +142,8 @@ Locally clears both context fields.
 Globally remembers the most recently completed statement.
 Call this macro at the end of every tracked statement, including statements excluded by the options and those without labels.
 An empty label deliberately replaces an older remembered label.
+If the label is nonempty and has not already been registered, it is registered using the supplied type.
+Otherwise, the registered type is used; a separate type is remembered only for unlabelled statements.
 
 ```latex
 \backlinkproofcontext
@@ -175,10 +181,9 @@ If, for example, claim environments are to be handled differently, their wrapper
 ```
 
 Prints backlinks to label, without a heading, paragraph break, font change or box.
-The optional argument is the target type used to select the applicable options.
-If omitted, the type is obtained from registrations in the current run, or from the previous run if the label has not yet been registered.
-An unknown type gives a warning and no output.
-Supplying the optional type avoids this lookup.
+The target type is obtained from registrations in the current run, or from the previous run if the label has not yet been registered.
+The optional argument is only a fallback for a label without a registration; it never overrides a registered type.
+If neither a registered nor a fallback type is known, the command gives a warning and produces no output.
 
 Only target types in the target list (`backlinks-for`) produce output.
 With the cleveref option enabled, the applicable source list is traversed in its specified order.
@@ -189,7 +194,6 @@ With cleveref's sort option, references are sorted without forming ranges; its d
 
 Without the cleveref option, each source is printed with an individual `\ref` call, without type names or range compression.
 Sources are listed in document (registration) order, regardless of the order of the allowed source types or of the reference calls in their bodies or proofs.
-Sources supplied solely via explicit records, without a registration, are appended in record order.
 For example, the output may be "2, 4, 7, 9".
 
 The command `\backlinkseparator` separates groups when cleveref is enabled (default: semicolon and space) or individual references otherwise (default: comma and space).
@@ -251,10 +255,14 @@ References in custom repeated material should be surrounded by backlinksuspend a
 
 Special reference commands can register a relation explicitly:
 ```latex
-\backlinkrecord{target label}{source type}{source label}
+\backlinkrecord{target label}{source label}
 ```
 
 This does not create labels or change the context.
+The source label must have been registered in the current compilation, either with backlinkregister or with backlinksetcontext.
+An unregistered nonempty source label produces a warning and the relation is ignored.
+Empty labels are ignored.
+The source type is always obtained from the registration.
 It observes backlinksuspend and the same duplicate/self-reference rules as automatic collection.
 
 # Complete example
@@ -328,6 +336,8 @@ Without the cleveref option, the two lemmas would be listed before the theorem u
   A warning requests another run whenever registrations or relations change.
   Further runs may be needed until ordinary references and pagination stabilize.
 - Records are written immediately to the normal .aux file, without page numbers.
+  Each relation stores only the target and source labels, while the label registrations store their types.
+  Older three-argument relation records are read as label pairs, ignoring their redundant source types, and are automatically rewritten in the new format on recompilation.
   The public commands backlinkAuxLabel and backlinkAuxRecord are reserved for that file format; documents should not call them directly.
 - The instrumented commands are ref, cref, Cref, and the label form of hyperref, whenever these commands are available, independently of the cleveref output option.
   A link written as `\hyperref[label]{text}` records its label as a target.
