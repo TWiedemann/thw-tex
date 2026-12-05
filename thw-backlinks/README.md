@@ -1,9 +1,14 @@
 The following is a documentation of the package options and commands defined by the thw-backlinks package.
 
 This package provides an interface for printing backlinks below "target" environments such as theorems.
-These backlinks show in which "source" environments the target environment is referenced, e.g. with the cleveref option:
-> **Theorem 1.** We have that... <br>
-> Referenced in: Theorem 6; Lemmas 1, 3; Example 8.
+These backlinks show in which "source" environments the target environment is referenced:
+> **Theorem 1.1.** We have that... <br>
+> Referenced in: 1.2, 1.6, 1.7, 2.1
+
+With the cleveref package, the same list of backlinks may be printed as follows:
+> Referenced in: Theorem 1.6; Lemmas 1.2, 2.1; Example 1.7.
+
+
 
 However, this package only provides the interface for storing and using the required
 information about backlinks in the aux file.
@@ -13,47 +18,27 @@ the end user may want to use the thw-theorems package, which integrates thw-back
 
 # Requirements
 
-- LaTeX 2023-11-01 or newer is required.
-- The cleveref and hyperref packages are optional.
-- If the cleveref option is enabled, load cleveref separately (after hyperref if hyperref is used).
-  thw-backlinks may be loaded before or after these packages.
+LaTeX 2023-11-01 or newer is required.
 
 # Loading the package and package options
 
-
-```latex
-\usepackage[
-  cleveref,
-  backlinks-for={theorem,lemma,definition},
-  backlinks-from={theorem,lemma,corollary},
-  backlinks-from/definition={theorem,lemma,example,exercise}
-]{thw-backlinks}
-\usepackage{hyperref} % Optional
-\usepackage{cleveref}
-```
+In the following, "types" are identifiers that are chosen by the user.
+In practice, they will usually coincide with the names of environments which may
+appear as source or target environments, but in principle they can be any strings (not containing commas or slashes).
 
 | Option | Permissible values | Default | Description |
 | ------ | ------ | ------- | ----------- |
-| `cleveref` | bool | `false` | Use grouped cleveref references instead of individual ref references. |
+| `cleveref` | bool | `false` | Use cleveref references (grouped by source type) instead of individual ref references. Requires cleveref to be loaded separately. |
 | `backlinks-for` | list of type names | empty | The target types for which backlinks may be printed. |
 | `backlinks-from` | ordered list of type names | empty | Default source types; their order controls grouping only if cleveref is enabled. |
-| `backlinks-from/name` | ordered list of type names | not set | Source types for target type name; replaces the default list. |
-| `warn-unlabelled-sources` | bool | `true` | Warn when a reference cannot be recorded because its source context has no label. |
+| `backlinks-from/name` | ordered list of type names | not set | Source types for target type `name`; replaces the default list. |
+| `warn-unlabelled-sources` | bool | `true` | Throw warning when a backlink cannot be printed because its source context has no label. |
 
 All list arguments should be enclosed in braces.
-Type names are identifiers chosen by the caller, such as theorem or lemma, without a backslash.
-Their spelling need not be the same as the cleveref reference type, although using environment names is usually convenient.
-Use plain text identifiers without commas or slashes.
 
-For example, with the options above, definitions receive backlinks from theorems, lemmas, examples and exercises, grouped in that order.
-Theorems and lemmas use the default list.
-A target list for a specific environment replaces the default target list; it is not appended to it.
-An explicitly empty list, e.g. `backlinks-from/lemma={}`, allows no sources for that type.
-The order of distinct package options has no effect.
-If the same key occurs more than once, its last value is used.
-Duplicate types in a source list are printed only once, at their first position.
 
-Options can also be changed with
+Options can also be changed in the middle of the document with with `backlinksetup`,
+for example:
 ```latex
 \backlinksetup{
   backlinks-for={definition,theorem},
@@ -61,18 +46,35 @@ Options can also be changed with
   backlinks-from/definition={theorem,lemma,example}
 }
 ```
+This affects all backlinks that are printed afterwards.
 
-These settings are global.
-The cleveref option may only be changed in the preamble.
-Filtering takes place when the backlinks are printed, not when the references are collected.
+# Context and labels
 
-# Contexts and labels
+The "current context" consists of a *source type* and a *source label*.
+All references with `\ref`, `\cref`, `\Cref` and `\href` are associated
+with the *source type* and *source label* of the current context.
+The backlink list of a label X consists of all labels Y for which there exists
+a reference to X with source label Y and source type of X in the list of 
 
-## Setting the current context
+### `\backlinkregister{type}{label}`
 
-```latex
-\backlinksetcontext{type}{label}
-```
+Associates the `label` with `type`, which is then considered to be the "target type"
+of `label`.
+Each label has at most one target type, and this setting is global
+for the whole document.
+A "type" can be any identifier, but usually it is the name of the environment
+associated to `label`.
+When backlinks to `label` are printed, the `type` of `label` determines which
+source types are considered:
+Namely, the ones set with `backlinks-from/type`, or with the default `backlinks-from`
+`backlinks-from/type` was not specified.
+
+Label and type arguments may be macros; their values are expanded when supplied.
+
+This command does not affect the current context.
+
+
+### `\backlinksetcontext{type}{label}`
 
 Sets the context to which subsequent reference occurrences belong.
 It also registers the association between label and type.
@@ -125,21 +127,7 @@ Do not invent labels for unnumbered statements unless you also provide meaningfu
 
 Locally clears both context fields.
 
-## Registering a target independently
 
-```latex
-\backlinkregister{type}{label}
-```
-
-Registers a label's type without changing the current context.
-Use this command for environments which should receive backlinks, but whose own references should not be collected.
-For example, `\backlinkregister{definition}{def:compact}` allows the package to select the options for definitions when printing `\backlinkprint{def:compact}`, without selecting that definition as a source context.
-The command does not suspend collection in an existing outer context; use `\backlinkclearcontext` locally as well if references inside the environment should not be attributed to that outer context.
-If the environment's own references should be collected, use `\backlinksetcontext` instead; it already performs the registration, so no separate call to `\backlinkregister` is needed.
-Registration is global for the current run and is written to the .aux file.
-Set a context or register a label after the document has begun; preamble registrations are ignored.
-Each label must have one consistent type.
-Label and type arguments may be macros; their values are expanded when supplied.
 
 # Proofs
 
