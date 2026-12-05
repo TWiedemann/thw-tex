@@ -3,7 +3,7 @@ The following is a documentation of the package options and commands defined by 
 This package provides an interface for printing backlinks below "target" environments such as theorems.
 These backlinks show in which "source" environments the target environment is referenced:
 > **Theorem 1.** We have that... <br>
-> Referenced in: Theorem 6; Lemmas 1 and 3; Example 8.
+> Referenced in: Theorem 6; Lemmas 1, 3; Example 8.
 
 However, this package only provides the interface for storing and using the required
 information about backlinks in the aux file.
@@ -192,7 +192,8 @@ Supplying the optional type avoids this lookup.
 Only target types in in the target list (`backlinks-for`) of `type` produce output.
 The applicable source list is traversed in its specified order.
 Each nonempty source group is printed with one `\cref{label1,label2,...}` call, so cleveref handles plural names, sorting, links and compression.
-Its normal settings also control punctuation within groups.
+Within each group, references are separated by commas instead of conjunctions such as "and" or "und".
+This change is local to the backlink list and does not affect ordinary cleveref references.
 With cleveref's sort option, references are sorted without forming ranges; its default also compresses suitable consecutive references.
 
 Groups are separated by `\backlinkseparator`, whose default is a semicolon followed by a space.

@@ -412,6 +412,10 @@
 \NewDocumentCommand{\backlinkprint}{O{} m}{
 	\group_begin:
 		\backlinksuspend
+		% Use commas within backlink groups without affecting ordinary references.
+		\renewcommand{\crefpairconjunction}{,\space}
+		\renewcommand{\crefmiddleconjunction}{,\space}
+		\renewcommand{\creflastconjunction}{,\space}
 		\__thwbl_prepare:nn {#1}{#2}
 		\bool_set_true:N \l_thwbl_first_bool
 		\seq_map_inline:Nn \l_thwbl_groups_seq {
