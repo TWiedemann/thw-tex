@@ -509,8 +509,9 @@
 				}{
 					\par % End the backlink paragraph.
 					\nointerlineskip % Prevent extra interline spacing after the list.
-					\addvspace{\glueexpr\@thwthm@afterboxspace-\parskip\relax} % Restore the box's after-skip.
-					\vspace{\@thwthm@afterbacklinkspaceboxed} % Add \@thwthm@afterbacklinkspaceboxed
+					\vspace{\@thwthm@afterbacklinkspaceboxed} % Insert the additional gap independently.
+					% Keep the normal after-skip last so a following proof or box can merge its pre-skip with it.
+					\addvspace{\glueexpr\@thwthm@afterboxspace-\parskip\relax}
 				}
 			}
 			\@thwthm@backlinkend{#1}{##2}
