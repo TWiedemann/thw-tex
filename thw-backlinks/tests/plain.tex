@@ -1,0 +1,34 @@
+\documentclass{article}
+\usepackage{amsthm}
+% REFERENCE-PACKAGES
+\usepackage[% MODE
+ backlinks-for={theorem,definition},
+ backlinks-from={theorem,example,lemma},
+ backlinks-from/definition={example,lemma}
+]{thw-backlinks}
+\newtheorem{theorem}{Theorem}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{example}[theorem]{Example}
+\begin{document}
+\begin{theorem}\label{target:a}\backlinkregister{theorem}{target:a}Target A.\end{theorem}
+\begin{definition}\label{target:b}\backlinkregister{definition}{target:b}Target B.\end{definition}
+\begin{lemma}\label{source:outer}\backlinksetcontext{lemma}{source:outer}
+ \begin{example}\label{source:inner}\backlinksetcontext{example}{source:inner}
+  First references: \ref{target:a}, \ref{target:b}.
+ \end{example}
+ Outer references: \ref{target:a}, \ref{target:b}.
+ Repeated reference: \ref{target:a}.
+\end{lemma}
+\begin{theorem}\label{source:later}\backlinksetcontext{theorem}{source:later}
+ % LATER-REFERENCES
+\end{theorem}
+\begin{definition}\label{source:excluded}\backlinksetcontext{definition}{source:excluded}
+ Excluded: \ref{target:a}, \ref{target:b}.
+\end{definition}
+Plain A: \backlinkprint{target:a}.\par
+Plain B: \backlinkprint{target:b}.\par
+\ifbacklinkexists{target:a}{\typeout{PASS:PLAIN-PRESENT}}{}
+\backlinksetup{backlinks-from/definition={}}
+\ifbacklinkexists{target:b}{\typeout{FAIL:PLAIN-EMPTY}}{\typeout{PASS:PLAIN-EMPTY}}
+\end{document}

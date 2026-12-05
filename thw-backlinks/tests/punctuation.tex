@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage[english,ngerman]{babel}
+\usepackage{amsthm}
+\usepackage[sort,english,ngerman]{cleveref}
+\usepackage[cleveref,backlinks-for={theorem},backlinks-from={lemma}]{thw-backlinks}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\begin{document}
+\begin{theorem}\label{thm:target}\backlinkregister{theorem}{thm:target}Target.\end{theorem}
+\begin{lemma}\label{lem:a}\backlinksetcontext{lemma}{lem:a}\ref{thm:target}.\end{lemma}
+\begin{lemma}\label{lem:b}\backlinksetcontext{lemma}{lem:b}\ref{thm:target}.\end{lemma}
+\begin{lemma}\label{lem:c}\backlinksetcontext{lemma}{lem:c}\ref{thm:target}.\end{lemma}
+\selectlanguage{english}
+English backlinks: \backlinkprint{thm:target}.\par
+English references: \cref{lem:a,lem:b,lem:c}.\par
+\selectlanguage{ngerman}
+German backlinks: \backlinkprint{thm:target}.\par
+German references: \cref{lem:a,lem:b,lem:c}.\par
+\end{document}
