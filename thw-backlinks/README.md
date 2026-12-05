@@ -1,20 +1,25 @@
 The following is a documentation of the package options and commands defined by the thw-backlinks package.
 
-This package records references made inside labelled contexts, such as theorems, lemmas and their proofs.
-For a given label, it can print the contexts in which that label was referenced.
-The references are grouped by context type and printed using cleveref.
+This package provides an interface for printing backlinks below "target" environments such as theorems.
+These backlinks show in which "source" environments the target environment is referenced:
+> **Theorem 1.** We have that... <br>
+> Referenced in: Theorem 6; Lemmas 1 and 3; Example 8.
 
-The package provides the infrastructure only.
-It does not define theorem environments or automatically inspect their arguments.
-The thw-theorems package integrates these interfaces when its backlinks activation option is used.
-The calling document or package supplies context types and labels and chooses where and how the backlinks are printed.
+However, this package only provides the interface for storing and using the required
+information about backlinks in the aux file.
+It does not define any theorem environments, and loading it will not automatically cause backlinks to appear.
+This package is intended for authors of classes/packages;
+the end user may want to use the thw-theorems package, which integrates thw-backlinks.
+
+# Requirements
+
+- LaTeX 2023-11-01 or newer is required.
+- This package only works in conjunction with cleveref, which has to be loaded
+separately (after hyperref if hyperref is used).
+thw-backlinks may be loaded before or after these packages.
 
 # Loading the package and package options
 
-Load cleveref separately, after hyperref if hyperref is used.
-thw-backlinks may be loaded before or after these packages, but all must be loaded in the preamble.
-The reference commands are instrumented at the end of the begin-document setup.
-LaTeX 2023-11-01 or newer is required.
 
 ```latex
 \usepackage[

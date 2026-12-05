@@ -8,12 +8,31 @@
 
 \ExplSyntaxOn
 
-%%% ----- Package options -----
+%%% ----- Global variables -----
 
-\clist_new:N \g_thwbl_for_clist % Target types for which output is enabled.
-\clist_new:N \g_thwbl_from_clist % Default source types, in output order.
-\prop_new:N \g_thwbl_from_prop % Property list (key-value): Target type -> ordered source list (which overrides default).
-\bool_new:N \g_thwbl_warn_unlabelled_bool % Warn about missing labels for permitted backlinks.
+% A "target" is an environment below which a "Referenced by" list is printed.
+% The target environment types are stored in \g_thwbl_for_clist.
+% A "source" is an environment which causes a backlink to the source to be
+% printed if the source references the target.
+% The source environment types are stored in \g_thwbl_from_clist.
+% These types are the default source types, which may be overridden for each
+% target type.
+% The order of the elements of \g_thwbl_from_clist determines in which order
+% the backlinks are printed.
+\clist_new:N \g_thwbl_for_clist % Target types
+\clist_new:N \g_thwbl_from_clist % Source types
+
+% Property list (key-value): Target type -> source list (may be empty).
+% If no source list is specified for a given target type, then the default in
+% \g_thwbl_from_clist is used.
+\prop_new:N \g_thwbl_from_prop
+
+% If true, a warning message is given if thw-backlinks wants to print a backlink
+% to a source environment which has no label
+\bool_new:N \g_thwbl_warn_unlabelled_bool 
+
+%%% ----- Messages -----
+
 % Diagnostics for invalid options, missing dependencies/types and changed data.
 \msg_new:nnn {thw-backlinks}{unknown-option}{Unknown~option~'#1'.}
 \msg_new:nnn {thw-backlinks}{missing-list}{Option~'#1'~requires~a~list~value.}
@@ -24,7 +43,7 @@
 \msg_new:nnn {thw-backlinks}{unknown-type}
 	{No~type~is~known~for~label~'#1'.~Register~it~or~supply~the~optional~type.}
 % #1: source type, #2: target label. Use the standard LaTeX warning format
-% ("on input line N.") so editors can extract the source location.
+% ("on input line N.").
 \cs_new_protected:Npn \__thwbl_unlabelled_warning:nn #1#2 {
 	\PackageWarning{thw-backlinks}{
 		Cannot~record~backlink~to~'#2':\MessageBreak
@@ -32,7 +51,8 @@
 	}
 }
 
-% Specific lists replace the default, including explicitly empty lists.
+%%% ----- Package options -----
+
 \DeclareKeys{
 	% Default target list
 	backlinks-for .code:n = {\clist_gset:Nn \g_thwbl_for_clist {#1}},
@@ -56,6 +76,7 @@
 	warn-unlabelled-sources = true
 }
 \ProcessKeyOptions
+
 % #1: key-value options; updates the global filtering settings.
 \NewDocumentCommand{\backlinksetup}{m}{\keys_set:nn {thw-backlinks}{#1}}
 
