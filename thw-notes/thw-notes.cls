@@ -33,6 +33,7 @@
 	base-class.store = \@thwnotes@baseclass,
 	% Mode of class
 	mode.store = \@thwnotes@mode,
+	private-comments.if = @thwnotes@private,
 	% thmtoc settings
 	thmtoc.store = \@thwnotes@thmtoc,
 }
@@ -49,6 +50,7 @@
 	thmtoc=thmlemdef,
 	base-class=article,
 	mode=paper,
+	private=false,
 	backlinks=true
 }
 
@@ -167,6 +169,22 @@
 
 % Finally, load thw-theorems
 \RequirePackage{thw-theorems}
+
+%%% ----- Private comments -----
+
+\newcommand{\@thwnotes@privatefont}{}
+\newcommand{\@thwnotes@privatebegin}{}
+\newcommand{\@thwnotes@privateend}{}
+
+\NewDocumentCommand{\privatecomment}{m}{%
+	\ifbool{@thwnotes@private}{\@thwnotes@privatefont\@thwnotes@privatebegin #1\@thwnotes@privateend}{}%
+}
+
+\NewDocumentEnvironment{privatecomments}{+b}{%
+	\ifbool{@thwnotes@private}{%
+		\@thwnotes@privatefont\@thwnotes@privatebegin #1\@thwnotes@privateend
+	}{}%
+}{}
 
 %%% ----- Global settings -----
 

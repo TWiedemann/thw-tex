@@ -21,7 +21,7 @@
 #keyvals:\documentclass/thw-notes#c
 backlinks
 backlinks=#true,false
-backlinks-below-box=
+backlinks-inside-box=
 cleveref
 cleveref=#true,false
 thmbreak=#true,false
@@ -30,6 +30,8 @@ additional-environments=
 italic-environments=
 base-class=#article,report
 mode=#paper,boxes
+private-comments
+private-comments=#true,false
 thmtoc=#thmlemdef,thmdef
 #endkeyvals
 
@@ -42,6 +44,9 @@ thmtoc=#thmlemdef,thmdef
 
 \defemph{text}
 \defemph*{text}
+\privatecomment{text}
+\begin{privatecomments}#\env
+\end{privatecomments}
 
 \allthmtocaddchapter{chapter-name}
 \allthmtocaddsection{section-name}
