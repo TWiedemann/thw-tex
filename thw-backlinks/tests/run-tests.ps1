@@ -9,7 +9,7 @@ $previousCache = $env:TEXMFCACHE
 $env:TEXMFCACHE = $testRoot
 Copy-Item -LiteralPath (Join-Path $packageRoot 'thw-backlinks.sty') -Destination $testRoot
 $fixture = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'backlinks.tex') -Raw
-$options = 'backlinks-for={definition,lemma,theorem},backlinks-from={lemma,theorem},backlinks-from/definition={theorem,lemma,example},backlinks-from/lemma={}'
+$options = 'cleveref,backlinks-for={definition,lemma,theorem},backlinks-from={lemma,theorem},backlinks-from/definition={theorem,lemma,example},backlinks-from/lemma={}'
 $expectedGroups = @('BACKLINK-GROUP:thm:a','BACKLINK-GROUP:lem:a,lem:b','BACKLINK-GROUP:ex:a','BACKLINK-GROUP:thm:a','BACKLINK-GROUP:lem:a','BACKLINK-GROUP:lem:a','BACKLINK-GROUP:lem:b')
 $expectedRecords = @(
  '\backlinkAuxRecord{def:a}{lemma}{lem:a}',
@@ -70,7 +70,9 @@ try {
    Assert-True ($records -contains $record) "Missing record $record"
   }
   $pdfText = (& pdftotext -layout "$variant.pdf" -) -join ' '
-  Assert-True ($pdfText -match 'Referenced in: theorem 1; lemmas 1 and 2; example 2') "Incorrect printed backlink list"
+  Assert-True ($pdfText -match 'Referenced in: theorem 1; lemmas 1, 2; example 2') "Incorrect printed backlink list"
+  Assert-True ($pdfText -match 'Normal pair: lemmas 1 and 2') "Backlink punctuation leaked into ordinary references"
+  Assert-True ($pdfText -match 'Normal list: definitions 1, 2 and 3') "Backlink punctuation leaked into ordinary reference lists"
   Set-Content -LiteralPath "$variant.tex" -Value ($source.Replace('\begin{document}', '\nofiles' + [Environment]::NewLine + '\begin{document}')) -Encoding UTF8
   Invoke-Compile $engine $variant
   Assert-True ((Get-Content -LiteralPath $auxPath -Raw) -ceq $aux) "nofiles changed auxiliary data"
@@ -85,6 +87,42 @@ try {
   $log = Read-Log $variant
   Assert-True (-not $log.Contains('BACKLINK-GROUP:ex:a')) "Deleted reference survived in output"
   Write-Output "PASS $variant"
+ }
+ # Commas also replace the final conjunction in longer lists, in both languages.
+ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'punctuation.tex') -Destination $testRoot
+ Invoke-Compile 'pdflatex' 'punctuation'
+ Invoke-Compile 'pdflatex' 'punctuation'
+ $pdfText = (& pdftotext -layout 'punctuation.pdf' -) -join ' '
+ Assert-True ($pdfText -match 'English backlinks: [^0-9]+1, 2, 3') 'Incorrect English backlink punctuation'
+ Assert-True ($pdfText -match 'English references: [^0-9]+1, 2 and 3') 'Ordinary English punctuation changed'
+ Assert-True ($pdfText -match 'German backlinks: [^0-9]+1, 2, 3') 'Incorrect German backlink punctuation'
+ Assert-True ($pdfText -match 'German references: [^0-9]+1, 2 und 3') 'Ordinary German punctuation changed'
+ Write-Output 'PASS punctuation'
+ # Plain output follows the source registrations, not the order of reference calls.
+ $plainFixture = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'plain.tex') -Raw
+ foreach ($mode in @('plain-default','plain-hyperref','plain-cleveref-loaded')) {
+  $packages = switch ($mode) {
+   'plain-hyperref' { '\usepackage{hyperref}' }
+   'plain-cleveref-loaded' { '\usepackage{hyperref}\usepackage{cleveref}' }
+   default { '' }
+  }
+  $option = if ($mode -eq 'plain-default') { '' } else { 'cleveref=false,' }
+  $references = switch ($mode) {
+   'plain-hyperref' { '\hyperref[target:a]{A}, \ref*{target:b}.' }
+   'plain-cleveref-loaded' { '\cref{target:a,target:b}.' }
+   default { '\ref{target:a}, \ref{target:b}.' }
+  }
+  $source = $plainFixture.Replace('% REFERENCE-PACKAGES',$packages).Replace('% MODE',$option).Replace('% LATER-REFERENCES',$references)
+  Set-Content -LiteralPath "$mode.tex" -Value $source -Encoding UTF8
+  Invoke-Compile 'pdflatex' $mode
+  Invoke-Compile 'pdflatex' $mode
+  $log = Read-Log $mode
+  Assert-True (-not $log.Contains('Backlinks have changed')) 'Plain backlink data did not stabilize'
+  Assert-True ($log.Contains('PASS:PLAIN-PRESENT') -and $log.Contains('PASS:PLAIN-EMPTY')) 'Plain conditional output failed'
+  $pdfText = (& pdftotext -layout "$mode.pdf" -) -join ' '
+  Assert-True ($pdfText.Contains('Plain A: 3, 4, 5.')) 'Incorrect document order or filtering'
+  Assert-True ($pdfText.Contains('Plain B: 3, 4.')) 'Incorrect target-specific filtering'
+  Write-Output "PASS $mode"
  }
  # A conditional branch must permit tcblower outside its own temporary group.
  Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'layout.tex') -Destination (Join-Path $testRoot 'layout.tex')

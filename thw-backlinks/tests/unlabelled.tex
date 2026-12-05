@@ -17,7 +17,7 @@
 Outside a context: \ref{target:a}.
 \begingroup
  \backlinksetcontext{theorem}{}
- Missing source: \ref{target:a}.
+ Missing source: \hyperref[target:a]{\ref*{target:a}}.
  Multiple targets: \cref{target:a,target:b}.
  Forward target: \ref{target:forward}.
  Excluded by the target-specific source list: \ref{target:filtered}.
@@ -38,8 +38,10 @@ Outside a context: \ref{target:a}.
 \begin{theorem}
  \label{source:valid}
  \backlinksetcontext{theorem}{source:valid}
- Labelled source: \ref{target:a}.
+ Labelled source: \hyperref[target:b]{B and \ref*{target:a}}.
+ Four-argument link: \hyperref{}{test}{anchor}{Legacy link}.
 \end{theorem}
+\hyperdef{test}{anchor}{Legacy target.}
 \begin{theorem}\label{target:forward}\backlinkregister{theorem}{target:forward}Forward target.\end{theorem}
 % TOGGLE
 \end{document}

@@ -8,7 +8,7 @@ foreach ($relativeFile in @('thw-theorems\thw-theorems.sty','thw-theorems\thw-th
  Copy-Item -LiteralPath (Join-Path $projectRoot $relativeFile) -Destination $testRoot
 }
 $fixture = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'backlinks.tex') -Raw
-$options = 'backlinks'
+$options = 'backlinks,cleveref'
 $backendSetup = 'backlinks-from/definition={theorem,lemma,example,custom},backlinks-from/lemma={},backlinks-for={definition,lemma,theorem},backlinks-from={lemma}'
 $groupsExpected = @('thm:target','lem:a,lem:b','ex:a','custom:a','thm:target','lem:a','ex:nested','lem:b')
 $recordsExpected = @(
@@ -47,7 +47,7 @@ try {
   $hyperref = if ($variant -eq 'no-hyperref') { '' } else { '\usepackage{hyperref}' }
   $stars = if ($variant -eq 'no-hyperref') { '' } else { '\ref*{def:a}; \cref*{def:a}; \Cref*{def:a}.' }
   $language = if ($variant -eq 'german') { '\usepackage[ngerman]{babel}' } else { '\usepackage[english]{babel}' }
-  $preload = if ($variant -eq 'preloaded') { '\usepackage[backlinks-from={exercise}]{thw-backlinks}' } else { '' }
+  $preload = if ($variant -eq 'preloaded') { '\usepackage[cleveref,backlinks-from={exercise}]{thw-backlinks}' } else { '' }
   $longBox = if ($variant -eq 'mixed') { '\ExplSyntaxOn\prg_replicate:nn{48}{A~line~to~exercise~page~breaks.\par}\ExplSyntaxOff' } else { '' }
   $source = $fixture.Replace('% LANGUAGE',$language).Replace('% PRELOAD',$preload).Replace('% OPTIONS',$variantOptions).Replace('% HYPERREF',$hyperref).Replace('% STAR-REFERENCES',$stars).Replace('% LONG-BOX',$longBox)
   $source = $source.Replace('% BACKLINK-SETUP',('\backlinksetup{' + $variantSetup + '}'))
@@ -80,7 +80,7 @@ try {
   $heading = if ($variant -eq 'german') { 'Referenziert in:' } else { 'Referenced in:' }
   Assert-True (([regex]::Matches($pdfText,[regex]::Escape($heading))).Count -eq 3) 'Missing or empty automatic footzones'
   if ($variant -ne 'german') {
-   Assert-True ($pdfText -match 'Referenced in:\s*Theorem [0-9.]+; Lemmas [0-9.]+ and [0-9.]+; Example [0-9.]+; Custom [0-9.]+') 'Incorrect automatic formatted list'
+   Assert-True ($pdfText -match 'Referenced in:\s*Theorem [0-9.]+; Lemmas [0-9.]+, [0-9.]+; Example [0-9.]+; Custom [0-9.]+') 'Incorrect automatic formatted list'
   }
   if ($variant -eq 'mixed') {
    Assert-True ($pdfText.Contains([char]12)) 'Box page-break fixture did not break'
@@ -164,6 +164,33 @@ try {
  }
  Write-Output "PASS fixed $spacingLayout backlink spacing"
  }
+ # Without cleveref, the package and class must produce plain backlinks.
+ foreach ($mode in @('plain-package','plain-notes')) {
+  $header = if ($mode -eq 'plain-notes') {
+   '\documentclass[backlinks,mode=boxes]{thw-notes}'
+  } else {
+   '\documentclass{article}\usepackage[english]{babel}\usepackage[backlinks]{thw-theorems}'
+  }
+  $source = $header + @'
+
+\usepackage{hyperref}
+\backlinksetup{backlinks-for={theorem},backlinks-from={example,lemma}}
+\begin{document}
+\selectlanguage{english}
+\section{Test}
+\begin{theorem}{}{thm:target}{}Target.\end{theorem}
+\begin{lemma}{}{lem:first}{}Use \ref{thm:target}.\end{lemma}
+\begin{example}{}{ex:second}{}Use \ref{thm:target}.\end{example}
+\end{document}
+'@
+  Set-Content -LiteralPath "$mode.tex" -Value $source -Encoding UTF8
+  Invoke-Compile $mode
+  Invoke-Compile $mode
+  $pdfText = (& pdftotext -layout "$mode.pdf" -) -join ' '
+  Assert-True ($pdfText -match 'Referenced in:\s*1\.2, 1\.3') 'Incorrect plain theorem backlink list'
+  Assert-True (-not ((Get-Content -LiteralPath "$mode.log" -Raw).Contains('Backlinks have changed'))) 'Plain theorem data did not stabilize'
+  Write-Output "PASS $mode"
+ }
  # Activation must not configure filters, and false must not load the backend.
  foreach ($activation in @('package-empty','package-false','notes-empty','notes-false','preloaded-settings')) {
   $enabled = -not $activation.EndsWith('-false')
@@ -173,7 +200,6 @@ try {
    $header = "\documentclass{article}`n\usepackage[backlinks-for={theorem},backlinks-from={lemma}]{thw-backlinks}`n\usepackage[backlinks]{thw-theorems}"
   }
   $check = if ($enabled) { '\@ifpackageloaded{thw-backlinks}{}{\errmessage{Backend not loaded}}' } else { '\@ifpackageloaded{thw-backlinks}{\errmessage{Backend unexpectedly loaded}}{}' }
-  if ($enabled) { $header += "`n\usepackage{cleveref}" }
   $filterCheck = ''
   if ($enabled) {
    $filterCheck = if ($activation -eq 'preloaded-settings') {

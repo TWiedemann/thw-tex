@@ -1,10 +1,11 @@
 # thw-backlinks.cwl
-#include:cleveref
 
 # Configuration; custom source/target types are allowed, so keys are completion-only.
 \backlinksetup{options%keyvals}
 \backlinksetup{backlinks-from/%<type%>={%<source types%>}}#M
 #keyvals:\backlinksetup,\usepackage/thw-backlinks#c
+cleveref
+cleveref=#true,false
 backlinks-for=
 backlinks-from=
 warn-unlabelled-sources=#true,false

@@ -1,7 +1,7 @@
 The following is a documentation of the package options and commands defined by the thw-backlinks package.
 
 This package provides an interface for printing backlinks below "target" environments such as theorems.
-These backlinks show in which "source" environments the target environment is referenced:
+These backlinks show in which "source" environments the target environment is referenced, e.g. with the cleveref option:
 > **Theorem 1.** We have that... <br>
 > Referenced in: Theorem 6; Lemmas 1, 3; Example 8.
 
@@ -14,15 +14,16 @@ the end user may want to use the thw-theorems package, which integrates thw-back
 # Requirements
 
 - LaTeX 2023-11-01 or newer is required.
-- This package only works in conjunction with cleveref, which has to be loaded
-separately (after hyperref if hyperref is used).
-thw-backlinks may be loaded before or after these packages.
+- The cleveref and hyperref packages are optional.
+- If the cleveref option is enabled, load cleveref separately (after hyperref if hyperref is used).
+  thw-backlinks may be loaded before or after these packages.
 
 # Loading the package and package options
 
 
 ```latex
 \usepackage[
+  cleveref,
   backlinks-for={theorem,lemma,definition},
   backlinks-from={theorem,lemma,corollary},
   backlinks-from/definition={theorem,lemma,example,exercise}
@@ -33,8 +34,9 @@ thw-backlinks may be loaded before or after these packages.
 
 | Option | Permissible values | Default | Description |
 | ------ | ------ | ------- | ----------- |
+| `cleveref` | bool | `false` | Use grouped cleveref references instead of individual ref references. |
 | `backlinks-for` | list of type names | empty | The target types for which backlinks may be printed. |
-| `backlinks-from` | ordered list of type names | empty | Default source types, in the order in which their groups are printed. |
+| `backlinks-from` | ordered list of type names | empty | Default source types; their order controls grouping only if cleveref is enabled. |
 | `backlinks-from/name` | ordered list of type names | not set | Source types for target type name; replaces the default list. |
 | `warn-unlabelled-sources` | bool | `true` | Warn when a reference cannot be recorded because its source context has no label. |
 
@@ -43,7 +45,7 @@ Type names are identifiers chosen by the caller, such as theorem or lemma, witho
 Their spelling need not be the same as the cleveref reference type, although using environment names is usually convenient.
 Use plain text identifiers without commas or slashes.
 
-For example, with the options above, definitions receive backlinks from theorems, lemmas, examples and exercises, in that order.
+For example, with the options above, definitions receive backlinks from theorems, lemmas, examples and exercises, grouped in that order.
 Theorems and lemmas use the default list.
 A target list for a specific environment replaces the default target list; it is not appended to it.
 An explicitly empty list, e.g. `backlinks-from/lemma={}`, allows no sources for that type.
@@ -61,6 +63,7 @@ Options can also be changed with
 ```
 
 These settings are global.
+The cleveref option may only be changed in the preamble.
 Filtering takes place when the backlinks are printed, not when the references are collected.
 
 # Contexts and labels
@@ -189,14 +192,19 @@ If omitted, the type is obtained from registrations in the current run, or from 
 An unknown type gives a warning and no output.
 Supplying the optional type avoids this lookup.
 
-Only target types in in the target list (`backlinks-for`) of `type` produce output.
-The applicable source list is traversed in its specified order.
+Only target types in the target list (`backlinks-for`) produce output.
+With the cleveref option enabled, the applicable source list is traversed in its specified order.
 Each nonempty source group is printed with one `\cref{label1,label2,...}` call, so cleveref handles plural names, sorting, links and compression.
 Within each group, references are separated by commas instead of conjunctions such as "and" or "und".
 This change is local to the backlink list and does not affect ordinary cleveref references.
 With cleveref's sort option, references are sorted without forming ranges; its default also compresses suitable consecutive references.
 
-Groups are separated by `\backlinkseparator`, whose default is a semicolon followed by a space.
+Without the cleveref option, each source is printed with an individual `\ref` call, without type names or range compression.
+Sources are listed in document (registration) order, regardless of the order of the allowed source types or of the reference calls in their bodies or proofs.
+Sources supplied solely via explicit records, without a registration, are appended in record order.
+For example, the output may be "2, 4, 7, 9".
+
+The command `\backlinkseparator` separates groups when cleveref is enabled (default: semicolon and space) or individual references otherwise (default: comma and space).
 It may be changed with
 ```latex
 \renewcommand{\backlinkseparator}{;\space}
@@ -204,7 +212,7 @@ It may be changed with
 
 Repeated references from the same source to the same target appear only once.
 Self-references are omitted.
-A source type is used for grouping, while the actual reference name comes from that source label's cleveref metadata.
+A source type is used for filtering and, if cleveref is enabled, grouping, while the actual reference name comes from that source label's cleveref metadata.
 Consequently, correctly typed labels are still the caller's responsibility.
 
 ## Conditional output
@@ -269,6 +277,7 @@ The tracked wrapper supplies the integration which a theorem package would norma
 \documentclass{article}
 \usepackage{amsthm}
 \usepackage[
+  cleveref,
   backlinks-for={definition},
   backlinks-from={lemma},
   backlinks-from/definition={theorem,lemma}
@@ -322,6 +331,7 @@ The tracked wrapper supplies the integration which a theorem package would norma
 
 Compile at least twice.
 The definition's backlinks list the theorem first, followed by the two lemmas, even though the theorem occurs later in the document.
+Without the cleveref option, the two lemmas would be listed before the theorem using only their reference numbers.
 
 # Auxiliary files and compatibility
 
@@ -331,7 +341,7 @@ The definition's backlinks list the theorem first, followed by the two lemmas, e
   Further runs may be needed until ordinary references and pagination stabilize.
 - Records are written immediately to the normal .aux file, without page numbers.
   The public commands backlinkAuxLabel and backlinkAuxRecord are reserved for that file format; documents should not call them directly.
-- The instrumented commands are ref, cref, Cref, and the label form of hyperref.
+- The instrumented commands are ref, cref, Cref, and the label form of hyperref, whenever these commands are available, independently of the cleveref output option.
   A link written as `\hyperref[label]{text}` records its label as a target.
   References inside the link text are also collected.
   The four-argument hyperref form does not itself record a target.

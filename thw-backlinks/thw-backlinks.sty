@@ -18,7 +18,7 @@
 % These types are the default source types, which may be overridden for each
 % target type.
 % The order of the elements of \g_thwbl_from_clist determines in which order
-% the backlinks are printed.
+% the backlinks are printed when cleveref support is turned on.
 \clist_new:N \g_thwbl_for_clist % Target types
 \clist_new:N \g_thwbl_from_clist % Source types
 
@@ -29,7 +29,9 @@
 
 % If true, a warning message is given if thw-backlinks wants to print a backlink
 % to a source environment which has no label
-\bool_new:N \g_thwbl_warn_unlabelled_bool 
+\bool_new:N \g_thwbl_warn_unlabelled_bool
+% If true, cleveref is used for printing backlinks
+\bool_new:N \g_thwbl_cleveref_bool 
 
 %%% ----- Messages -----
 
@@ -54,6 +56,8 @@
 %%% ----- Package options -----
 
 \DeclareKeys{
+	cleveref .bool_gset:N = \g_thwbl_cleveref_bool,
+	cleveref .usage:n = preamble,
 	% Default target list
 	backlinks-for .code:n = {\clist_gset:Nn \g_thwbl_for_clist {#1}},
 	backlinks-for .value_required:n = true,
@@ -73,11 +77,12 @@
 }
 % Default values for package options
 \SetKeys{
+	cleveref = false,
 	warn-unlabelled-sources = true
 }
 \ProcessKeyOptions
 
-% #1: key-value options; updates the global filtering settings.
+% #1: key-value options; updates the global settings.
 \NewDocumentCommand{\backlinksetup}{m}{\keys_set:nn {thw-backlinks}{#1}}
 
 %%% ----- Context and data -----
@@ -97,6 +102,7 @@
 \prop_new:N \g_thwbl_new_records_prop % Set of record keys already written this run.
 \prop_new:N \g_thwbl_old_types_prop % Label -> type, read from the previous run.
 \prop_new:N \g_thwbl_new_types_prop % Label -> type, registered in this run.
+\seq_new:N \g_thwbl_old_labels_seq % Source labels in previous registration order.
 \seq_new:N \g_thwbl_old_events_seq % Previous ordered label/record events.
 \seq_new:N \g_thwbl_new_events_seq % Current events; compare to detect rerun needs.
 \tl_new:N \l_thwbl_target_tl % Expanded target label for the record being added.
@@ -111,6 +117,9 @@
 % #1: label, #2: type; restore a registration and its comparison event.
 \NewDocumentCommand{\backlinkAuxLabel}{m m}{
 	\bool_if:NT \g_thwbl_read_aux_bool {
+		\prop_if_in:NnF \g_thwbl_old_types_prop {#1}{
+			\seq_gput_right:Nn \g_thwbl_old_labels_seq {#1}
+		}
 		\prop_gput:Nnn \g_thwbl_old_types_prop {#1}{#2}
 		\seq_gput_right:Nn \g_thwbl_old_events_seq {{label}{#1}{#2}}
 	}
@@ -279,16 +288,19 @@
 			\IfBooleanTF{##1}{\__thwbl_original_ref*{##2}}{\__thwbl_original_ref{##2}}
 		\group_end:
 	}
+	% Collect cleveref references if available, independently of output mode.
 	\clist_map_inline:nn {cref,Cref}{
-		\exp_args:Ncc \NewCommandCopy {__thwbl_original_##1}{##1}
-		\exp_args:Nc \RenewDocumentCommand {##1}{s m}{
-			\__thwbl_capture:n {####2}
-			\group_begin:
-				\backlinksuspend
-				\IfBooleanTF{####1}
-					{\use:c {__thwbl_original_##1}*{####2}}
-					{\use:c {__thwbl_original_##1}{####2}}
-			\group_end:
+		\cs_if_exist:cT {##1}{
+			\exp_args:Ncc \NewCommandCopy {__thwbl_original_##1}{##1}
+			\exp_args:Nc \RenewDocumentCommand {##1}{s m}{
+				\__thwbl_capture:n {####2}
+				\group_begin:
+					\backlinksuspend
+					\IfBooleanTF{####1}
+						{\use:c {__thwbl_original_##1}*{####2}}
+						{\use:c {__thwbl_original_##1}{####2}}
+				\group_end:
+			}
 		}
 	}
 	\cs_if_exist:NT \hyperref {
@@ -325,9 +337,10 @@
 	% An old .aux file remains readable if this package is later removed.
 	\__thwbl_write:n {\providecommand\backlinkAuxLabel[2]{}}
 	\__thwbl_write:n {\providecommand\backlinkAuxRecord[3]{}}
-	\cs_if_exist:NTF \cref
-		{\__thwbl_install:}
-		{\msg_error:nn {thw-backlinks}{missing-cleveref}}
+	\bool_if:NT \g_thwbl_cleveref_bool {
+		\cs_if_exist:NF \cref {\msg_error:nn {thw-backlinks}{missing-cleveref}}
+	}
+	\__thwbl_install:
 	\bool_gset_true:N \g_thwbl_document_bool
 }
 % Compare complete event sequences before the final .aux reread; honour \nofiles.
@@ -346,11 +359,13 @@
 \tl_new:N \l_thwbl_print_type_tl % Its explicit or inferred target type.
 \clist_new:N \l_thwbl_print_from_clist % Effective ordered source-type filter.
 \clist_new:N \l_thwbl_group_clist % Distinct source labels of the current group.
-\seq_new:N \l_thwbl_groups_seq % Nonempty label lists in source-type order.
+\seq_new:N \l_thwbl_groups_seq % Label groups (cleveref) or individual labels (ref).
 \tl_new:N \l_thwbl_group_type_tl % Source type currently being collected.
 \bool_new:N \l_thwbl_first_bool % Suppress the separator before the first group.
-% User-redefinable separator between source-type groups.
-\NewDocumentCommand{\backlinkseparator}{}{;\space}
+% User-redefinable separator between groups or individual references.
+\NewDocumentCommand{\backlinkseparator}{}{
+	\bool_if:NTF \g_thwbl_cleveref_bool {;\space}{,\space}
+}
 
 % #1: target label, #2: source type, #3: source label from an old record.
 % Add the source label once if target and current group type both match.
@@ -363,8 +378,39 @@
 		}
 	}
 }
+% #1: target label, #2: source type, #3: source label.
+% Collect each permitted source once, without grouping by type.
+\cs_new_protected:Npn \__thwbl_collect_ref:nnn #1#2#3 {
+	\tl_if_eq:VnT \l_thwbl_print_target_tl {#1}{
+		\clist_if_in:NnT \l_thwbl_print_from_clist {#2}{
+			\clist_if_in:NnF \l_thwbl_group_clist {#3}{
+				\clist_put_right:Nn \l_thwbl_group_clist {#3}
+			}
+		}
+	}
+}
+% Order permitted sources by their registration, not by reference occurrence.
+% Explicit records without a registration follow in record order.
+\cs_new_protected:Npn \__thwbl_collect_ref_event:n #1 {
+	\str_if_eq:nnTF {#1}{record}{\__thwbl_collect_ref:nnn}{\use_none:nn}
+}
+\cs_new_protected:Npn \__thwbl_prepare_refs: {
+	\clist_clear:N \l_thwbl_group_clist
+	\seq_map_inline:Nn \g_thwbl_old_events_seq {
+		\__thwbl_collect_ref_event:n ##1
+	}
+	\seq_map_inline:Nn \g_thwbl_old_labels_seq {
+		\clist_if_in:NnT \l_thwbl_group_clist {##1}{
+			\seq_put_right:Nn \l_thwbl_groups_seq {##1}
+			\clist_remove_all:Nn \l_thwbl_group_clist {##1}
+		}
+	}
+	\clist_map_inline:Nn \l_thwbl_group_clist {
+		\seq_put_right:Nn \l_thwbl_groups_seq {##1}
+	}
+}
 % #1: optional target type (empty means infer from registered labels).
-% #2: target label; build nonempty groups using current options and old records.
+% #2: target label; prepare groups or individual labels from old records.
 % Prefer current type registrations; a specific source list overrides the default.
 \cs_new_protected:Npn \__thwbl_prepare:nn #1#2 {
 	\seq_clear:N \l_thwbl_groups_seq
@@ -386,16 +432,18 @@
 			{\clist_set:NV \l_thwbl_print_from_clist \l_tmpa_tl}
 			{\clist_set_eq:NN \l_thwbl_print_from_clist \g_thwbl_from_clist}
 		\clist_remove_duplicates:N \l_thwbl_print_from_clist
-		\clist_map_inline:Nn \l_thwbl_print_from_clist {
-			\tl_set:Nn \l_thwbl_group_type_tl {##1}
-			\clist_clear:N \l_thwbl_group_clist
-			\prop_map_inline:Nn \g_thwbl_old_records_prop {
-				\__thwbl_collect:nnn ####2
+		\bool_if:NTF \g_thwbl_cleveref_bool {
+			\clist_map_inline:Nn \l_thwbl_print_from_clist {
+				\tl_set:Nn \l_thwbl_group_type_tl {##1}
+				\clist_clear:N \l_thwbl_group_clist
+				\prop_map_inline:Nn \g_thwbl_old_records_prop {
+					\__thwbl_collect:nnn ####2
+				}
+				\clist_if_empty:NF \l_thwbl_group_clist {
+					\seq_put_right:NV \l_thwbl_groups_seq \l_thwbl_group_clist
+				}
 			}
-			\clist_if_empty:NF \l_thwbl_group_clist {
-				\seq_put_right:NV \l_thwbl_groups_seq \l_thwbl_group_clist
-			}
-		}
+		}{\__thwbl_prepare_refs:}
 	}
 }
 % [#1]: target type, #2: target label, #3/#4: present/absent branches.
@@ -407,21 +455,23 @@
 			{\group_end: #4}
 			{\group_end: #3}
 }
-% [#1]: target type, #2: target label; print one \cref per nonempty group.
+% [#1]: target type, #2: target label; print groups with \cref or labels with \ref.
 % Suspend collection so generated backlinks never create new relations.
 \NewDocumentCommand{\backlinkprint}{O{} m}{
 	\group_begin:
 		\backlinksuspend
-		% Use commas within backlink groups without affecting ordinary references.
-		\renewcommand{\crefpairconjunction}{,\space}
-		\renewcommand{\crefmiddleconjunction}{,\space}
-		\renewcommand{\creflastconjunction}{,\space}
+		\bool_if:NT \g_thwbl_cleveref_bool {
+			% Use commas within backlink groups without affecting ordinary references.
+			\renewcommand{\crefpairconjunction}{,\space}
+			\renewcommand{\crefmiddleconjunction}{,\space}
+			\renewcommand{\creflastconjunction}{,\space}
+		}
 		\__thwbl_prepare:nn {#1}{#2}
 		\bool_set_true:N \l_thwbl_first_bool
 		\seq_map_inline:Nn \l_thwbl_groups_seq {
 			\bool_if:NF \l_thwbl_first_bool {\backlinkseparator}
 			\bool_set_false:N \l_thwbl_first_bool
-			\cref{##1}
+			\bool_if:NTF \g_thwbl_cleveref_bool {\cref{##1}}{\ref{##1}}
 		}
 	\group_end:
 }

@@ -92,9 +92,14 @@
 
 \RequirePackage{etoolbox} % \ifbool etc.
 \ifbool{@thwthm@backlinks}{
-	% Set before loading the dictionary, which registers cleveref names.
-	\booltrue{@thwthm@cleveref}
-	\RequirePackage{thw-backlinks}
+	% Match the cleveref option unless the backend has already been configured.
+	\@ifpackageloaded{thw-backlinks}{}{
+		\ifbool{@thwthm@cleveref}{
+			\RequirePackage[cleveref]{thw-backlinks}
+		}{
+			\RequirePackage[cleveref=false]{thw-backlinks}
+		}
+	}
 }{}
 \RequirePackage{translations} % Multi-language support
 \RequirePackage{thw-theorems-dict} % Dictionary
@@ -323,7 +328,7 @@
 % starred (unnumbered) variant.
 % #1: LaTeX name of the environment, i.e. the one used in \begin{...} and \end{...}.
 %     The name \GetTranslation{#1} is used as the display name of the environment.
-% #2: Theorem style that is used. The style #3nonumber is used for the starred variant.
+% #2: Theorem style that is used. The style #2nonumber is used for the starred variant.
 % Internal environments nth-#1 and nth-#1* are defined. The environments #1 and #1*
 % are wrappers for these internal environments. 
 % The defined environment #1 accepts three arguments:
@@ -353,7 +358,9 @@
 		{% Beginning of wrapper environment
 			\@thwthm@backlinkbegin{#1}{##2}% Set context for backlinks
 			\ifblank{##1}{\begin{nth-#1}}{\begin{nth-#1}[##1]}% Pass on optional argument
-			\ifblank{##2}{}{\label[#1]{##2}}% Set label
+			\ifblank{##2}{}{
+				\@ifpackageloaded{cleveref}{\label[#1]{##2}}{\label{##2}}% Set label
+			}
 			% "for loop" over all possible thmtocs
 			% Note: The number of "#" doubles for each step, so ####1 is the "third level"
 			\int_step_inline:nnn{1}{\@thwthm@maxnumthmtocs}{%
@@ -594,7 +601,9 @@
 \newenvironment{claim}[2]%
 	{%
 		\ifblank{#1}{\begin{nth-claim}}{\begin{nth-claim}[#1]}%
-		\ifblank{#2}{}{\label[claim]{#2}}%
+		\ifblank{#2}{}{
+			\@ifpackageloaded{cleveref}{\label[claim]{#2}}{\label{#2}}
+		}%
 	}%
 	{\end{nth-claim}}%
 \theoremstyle{claimnonumber}
