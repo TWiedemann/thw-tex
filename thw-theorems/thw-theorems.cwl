@@ -13,7 +13,7 @@
 #keyvals:\usepackage/thw-theorems#c
 backlinks
 backlinks=#true,false
-backlinks-below-box=
+backlinks-inside-box=
 cleveref
 cleveref=#true,false
 thmbreak=#true,false
