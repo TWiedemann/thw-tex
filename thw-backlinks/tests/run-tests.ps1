@@ -70,7 +70,7 @@ try {
    Assert-True ($records -contains $record) "Missing record $record"
   }
   $pdfText = (& pdftotext -layout "$variant.pdf" -) -join ' '
-  Assert-True ($pdfText -match 'Referenced in: theorem 1; lemmas 1, 2; example 2') "Incorrect printed backlink list"
+  Assert-True ($pdfText -match 'Referenced in: theorem 1; lemmas 1, 2; example 2\.') "Incorrect printed backlink list"
   Assert-True ($pdfText -match 'Normal pair: lemmas 1 and 2') "Backlink punctuation leaked into ordinary references"
   Assert-True ($pdfText -match 'Normal list: definitions 1, 2 and 3') "Backlink punctuation leaked into ordinary reference lists"
   Set-Content -LiteralPath "$variant.tex" -Value ($source.Replace('\begin{document}', '\nofiles' + [Environment]::NewLine + '\begin{document}')) -Encoding UTF8
@@ -93,9 +93,9 @@ try {
  Invoke-Compile 'pdflatex' 'punctuation'
  Invoke-Compile 'pdflatex' 'punctuation'
  $pdfText = (& pdftotext -layout 'punctuation.pdf' -) -join ' '
- Assert-True ($pdfText -match 'English backlinks: [^0-9]+1, 2, 3') 'Incorrect English backlink punctuation'
+ Assert-True ($pdfText -match 'English backlinks: [^0-9]+1, 2, 3\.') 'Incorrect English backlink punctuation'
  Assert-True ($pdfText -match 'English references: [^0-9]+1, 2 and 3') 'Ordinary English punctuation changed'
- Assert-True ($pdfText -match 'German backlinks: [^0-9]+1, 2, 3') 'Incorrect German backlink punctuation'
+ Assert-True ($pdfText -match 'German backlinks: [^0-9]+1, 2, 3\.') 'Incorrect German backlink punctuation'
  Assert-True ($pdfText -match 'German references: [^0-9]+1, 2 und 3') 'Ordinary German punctuation changed'
  Write-Output 'PASS punctuation'
  # Plain output follows the source registrations, not the order of reference calls.
@@ -146,6 +146,10 @@ try {
   $expectedTarget = if ($mode -eq 'types-cleveref') { 'Target list: lemmas 2, 3.' } else { 'Target list: 2, 3.' }
   $expectedSource = if ($mode -eq 'types-cleveref') { 'Source list: lemma 3.' } else { 'Source list: 3.' }
   Assert-True ($pdfText.Contains($expectedTarget) -and $pdfText.Contains($expectedSource)) 'Canonical target or source type was ignored'
+  $expectedCustom = if ($mode -eq 'types-cleveref') { 'Custom: lemmas 2, 3!' } else { 'Custom: 2, 3!' }
+  $expectedBare = if ($mode -eq 'types-cleveref') { 'No terminator: [lemma 3]' } else { 'No terminator: [3]' }
+  Assert-True ($pdfText.Contains($expectedCustom) -and $pdfText.Contains($expectedBare)) 'Custom or empty terminator failed'
+  Assert-True ($pdfText.Contains('Empty: []') -and -not $pdfText.Contains('..')) 'Terminator emitted for empty list or duplicated'
   # Simulate an old auxiliary file with redundant and conflicting relation types.
   $legacy = [regex]::Replace($aux,'(\\backlinkAuxRecord\{[^{}]+\})(\{[^{}]+\})','$1{theorem}$2')
   $legacy = $legacy.Replace('\backlinkAuxRecord{target:a}{theorem}{source:a}', "\backlinkAuxRecord{target:a}{theorem}{source:a}" + [Environment]::NewLine + '\backlinkAuxRecord{target:a}{lemma}{source:a}')

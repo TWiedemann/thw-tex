@@ -405,6 +405,8 @@
 \NewDocumentCommand{\backlinkseparator}{}{
 	\bool_if:NTF \g_thwbl_cleveref_bool {;\space}{,\space}
 }
+% User-redefinable punctuation at the end of a nonempty backlink list.
+\NewDocumentCommand{\backlinkterminator}{}{.}
 
 % #1: target label, #2: source label from an old record.
 % Add the source label once if target and current group type both match.
@@ -493,6 +495,7 @@
 			\bool_set_false:N \l_thwbl_first_bool
 			\bool_if:NTF \g_thwbl_cleveref_bool {\cref{##1}}{\ref{##1}}
 		}
+		\bool_if:NF \l_thwbl_first_bool {\backlinkterminator}
 	\group_end:
 }
 \ExplSyntaxOff

@@ -26,8 +26,11 @@
 \backlinkrecord{target:a}{source:b}
 \backlinkrecord{source:a}{source:b}
 \backlinkrecord{target:a}{source:unknown}
-Target list: \backlinkprint[theorem]{target:a}.\par
-Source list: \backlinkprint[theorem]{source:a}.\par
+Target list: \backlinkprint[theorem]{target:a}\par
+Source list: \backlinkprint[theorem]{source:a}\par
+{\renewcommand{\backlinkterminator}{!}Custom: \backlinkprint{target:a}\par}
+{\renewcommand{\backlinkterminator}{}No terminator: [\backlinkprint{source:a}]\par}
 \backlinksetup{backlinks-from/definition={theorem}}
+Empty: [\backlinkprint{target:a}]\par
 \ifbacklinkexists{target:a}{\typeout{FAIL:WRONG-SOURCE-TYPE}}{\typeout{PASS:CANONICAL-TYPE}}
 \end{document}

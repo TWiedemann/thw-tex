@@ -50,6 +50,7 @@ backlinks-from/miscthm=
 \backlinkprint{target%ref}
 \backlinkprint[type]{target%ref}
 \backlinkseparator
+\backlinkterminator
 
 # Auxiliary-file commands: recognised, but not offered for insertion.
 \backlinkAuxLabel{label%ref}{type}#S

@@ -3,7 +3,7 @@ The following is a documentation of the package options and commands defined by 
 This package provides an interface for printing backlinks below "target" environments such as theorems.
 These backlinks show in which "source" environments the target environment is referenced:
 > **Theorem 1.1.** We have that... <br>
-> Referenced in: 1.2, 1.6, 1.7, 2.1
+> Referenced in: 1.2, 1.6, 1.7, 2.1.
 
 With the cleveref package, the same list of backlinks may be printed as follows:
 > Referenced in: Theorem 1.6; Lemmas 1.2, 2.1; Example 1.7.
@@ -198,12 +198,18 @@ With cleveref's sort option, references are sorted without forming ranges; its d
 
 Without the cleveref option, each source is printed with an individual `\ref` call, without type names or range compression.
 Sources are listed in document (registration) order, regardless of the order of the allowed source types or of the reference calls in their bodies or proofs.
-For example, the output may be "2, 4, 7, 9".
+For example, the output may be "2, 4, 7, 9."
 
 The command `\backlinkseparator` separates groups when cleveref is enabled (default: semicolon and space) or individual references otherwise (default: comma and space).
 It may be changed with
 ```latex
 \renewcommand{\backlinkseparator}{;\space}
+```
+
+The command `\backlinkterminator` is printed once at the end of each nonempty backlink list, with a period as its default value.
+To omit the final punctuation, use
+```latex
+\renewcommand{\backlinkterminator}{}
 ```
 
 Repeated references from the same source to the same target appear only once.

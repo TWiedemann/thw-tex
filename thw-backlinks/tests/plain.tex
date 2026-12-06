@@ -26,8 +26,8 @@
 \begin{definition}\label{source:excluded}\backlinksetcontext{definition}{source:excluded}
  Excluded: \ref{target:a}, \ref{target:b}.
 \end{definition}
-Plain A: \backlinkprint{target:a}.\par
-Plain B: \backlinkprint{target:b}.\par
+Plain A: \backlinkprint{target:a}\par
+Plain B: \backlinkprint{target:b}\par
 \ifbacklinkexists{target:a}{\typeout{PASS:PLAIN-PRESENT}}{}
 \backlinksetup{backlinks-from/definition={}}
 \ifbacklinkexists{target:b}{\typeout{FAIL:PLAIN-EMPTY}}{\typeout{PASS:PLAIN-EMPTY}}
