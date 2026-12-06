@@ -8,7 +8,7 @@
 \NewDocumentEnvironment{tracked}{m m}
  {\begin{#1}\label{#2}\backlinksetcontext{#1}{#2}\def\trackedtype{#1}\def\trackedlabel{#2}}
  {\ifbacklinkexists{\trackedlabel}{\par\smallskip{\normalfont\small Referenced in: \backlinkprint{\trackedlabel}\par}}{}\backlinkremember{\trackedtype}{\trackedlabel}\expandafter\end\expandafter{\trackedtype}}
-\AddToHook{env/proof/begin}{\backlinkproofcontext}
+\AddToHook{env/proof/begin}{\backlinkuseremember}
 \begin{document}
 \begin{tracked}{definition}{def:a}Target A.\end{tracked}
 \begin{tracked}{lemma}{lem:a}First lemma: \ref{def:a}.\end{tracked}

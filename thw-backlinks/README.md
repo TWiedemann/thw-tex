@@ -50,135 +50,139 @@ This affects all backlinks that are printed afterwards.
 
 # Context and labels
 
-The "current context" identifies the source label of references made with `\ref`, `\cref`, `\Cref` and `\hyperref[label]{text}`.
-Each registered label has a single type, regardless of whether it is used as a source or a target.
-The backlink list of a label X consists of all permitted source labels Y for which a reference from Y to X was recorded.
-For an unlabelled context, only its type is retained, allowing the package to diagnose missing source labels.
+## The type of a label
 
-### `\backlinkregister{type}{label}`
-
-Globally associates the `label` with `type`.
-A "type" can be any identifier, but usually it is the name of the environment
+Each label that may potentially appear as a source or target for backlinks must
+have a *type*.
+A *type* can be any identifier, but usually it is the name of the environment
 associated to `label`.
-The type of a label X determines the backlink list of X as follows:
-- If the type of X does not appear in the list `backlinks-for`, then the backlink
-list of X is always empty. Thus the type of X serves as its *target type*.
+The *type* of a label X determines the backlink list of X as follows:
+- If the *type* of X does not appear in the list `backlinks-for`, then the backlink
+list of X is always empty. Thus the *type* of X serves as its *target type*.
 - If a reference to a label X occurs within the context (see below) of a label Y,
-then Y appears in the backlink list of X if the type of Y appears in the list 
+then Y appears in the backlink list of X if the *type* of Y appears in the list 
 `backlinks-from/type_of_X` (or in the default list `backlinks-from` if
 `backlinks-from/type_of_X` does not exist).
-Thus the type of Y serves as its *source type*.
+Thus the *type* of Y serves as its *source type*.
 
+#### `\backlinkregister{type}{label}`
+
+Globally sets the *type* of `label` to `type`.
 If this command is called a second time with the same label, then it is ignored
-and a warning is given if the new registration conflicts with the old one.
-
+and a warning is given if the new `type` conflicts with the stored one.
 Label and type arguments may be macros; their values are expanded when supplied.
 
+Note that this command does not define a new label: it receives an already
+existing label.
 
-### `\backlinksetcontext{type}{label}`
+## The current context
 
-Sets the context to which subsequent reference occurrences belong.
-It also registers the association between label and type.
-For a labelled context, the type is taken from the label's registration, not stored separately in the context.
-An empty type is sufficient if the label has already been registered in the current compilation.
-For an unlabelled context, the supplied type is retained only for missing-label warnings.
-It does not create a LaTeX label or step a counter: the caller must do that separately, as in the following example.
+#### `\backlinksetcontext{type}{label}`
 
+Sets the *current context* to `label` and also calls `\backlinkregister{type}{label}`.
+If the label in the *current context* is `Y`, then all references to a label `X`
+made with `\ref{X}`, `\cref{X}`, `\Cref{X}` and
+`\hyperref[X]{text}` are considered to have source `Y`,
+and this information is stored in the aux file.
+This does not require the label `X` to be associated with a type:
+Backlinks to typeless labels are also recorded in the aux file,
+and can be printed
+(see the discussion of the optional `type` argument of `\backlinkprint` below).
+
+The argument `type` is ignored unless `label` is empty.
+With an empty `label`argument,
+the command `\backlinksetcontext{type}{}` signifies that there is
+is a *current context* of type `type`, but that this context has no label.
+A warning is given if a backlink from a source without a label is needed.
+The purpose of the `type` argument is to ensure that the warning is only given
+when it is truly needed; that is, if the `type` appears in the `backlinks-from`
+list of the target type.
+These warnings can be turned off with the package option
+`warn-unlabelled-sources=false`.
+
+The *current context* is local to the current TeX group.
+An inner environment which sets a *current context* overrides it;
+at its end the outer *current context* is restored.
+
+Note that this command does not define a new label: it receives an already
+existing label.
+
+#### `\backlinkclearcontext`
+
+Locally clears the type and label of the *current context*.
+
+## Remembering context (for proofs)
+
+The context of a label which belongs to an environment should usually end when
+the corresponding environment ends.
+However, it is sometimes desirable to reuse an earlier context:
+For example, the proof of a lemma should have the same context as the lemma itself.
+This can, of course, be achieved by repeating `\backlinksetcontext`
+in the proof environment:
 ```latex
 \begin{lemma}
-  \label{lem:compact}
-  \backlinksetcontext{lemma}{lem:compact}
-  By \cref{thm:continuity}, ...
+    \label{lemma-label}%
+    \backlinksetcontext{lemma}{lemma-label}%
+    We have that...
 \end{lemma}
-```
-
-The occurrence of thm:continuity is attributed to lem:compact, with source type lemma.
-The context change is local to the current TeX group.
-An inner tracked environment overrides it; at its end the outer context is restored.
-Ordinary subenvironments, such as enumerate, leave the context unchanged.
-
-Every tracked statement should set a context, even if its type is not currently allowed by the options.
-This prevents references in an inner statement from being attributed to an outer statement.
-The package records all contexts and filters them at output time.
-
-A context with an empty label records no references.
-If the source type is nonempty but its label is empty, a reference generates a warning only if the registered target type is in backlinks-for and the source type is in that target's effective backlinks-from list.
-The warning contains the source type, target label and input line.
-Its source location uses LaTeX's standard "on input line N." format so editors can extract the line number for navigation.
-This also applies to proofs which inherit an unlabelled statement's context.
-The current filters are applied when the reference occurs, including target-specific overrides and empty source lists.
-Excluded source or target types and targets without a registered type do not generate these warnings.
-Target types are obtained from registrations in the current run or from the previous run; a forward target may therefore first generate a warning on the next compilation.
-Starred statements follow the same rules if they have a nonempty context type.
-No warning is issued outside a typed context, after backlinkclearcontext, during suspended collection or in amsmath measuring passes.
-Disable these warnings globally with `warn-unlabelled-sources=false` as a package option or with:
-
-```latex
-\backlinksetup{warn-unlabelled-sources=false}
-```
-
-Set the value to true to enable the warnings again; this setting does not affect other package warnings or change which backlinks are recorded.
-For an unlabelled or unnumbered statement, use e.g.
-```latex
-\backlinksetcontext{lemma}{}
-```
-
-Do not invent labels for unnumbered statements unless you also provide meaningful LaTeX/cleveref reference data for them.
-
-```latex
-\backlinkclearcontext
-```
-
-Locally clears both context fields.
-
-
-
-# Proofs
-
-```latex
-\backlinkremember{type}{label}
-```
-
-Globally remembers the most recently completed statement.
-Call this macro at the end of every tracked statement, including statements excluded by the options and those without labels.
-An empty label deliberately replaces an older remembered label.
-If the label is nonempty and has not already been registered, it is registered using the supplied type.
-Otherwise, the registered type is used; a separate type is remembered only for unlabelled statements.
-
-```latex
-\backlinkproofcontext
-```
-
-Locally selects the remembered statement (from `\backlinkremember`) as the current context.
-References in the proof then have the type and label of that statement, not source type proof.
-With no remembered statement, no references are recorded.
-
-To apply this automatically to an existing proof environment, you may add
-```latex
-\AddToHook{env/proof/begin}{\backlinkproofcontext}
-```
-
-The package does not install this hook itself.
-Remembering completed statements must also be implemented by the caller.
-Proofs do not themselves change the remembered statement, so successive proofs can belong to the same statement.
-The chosen context remains local to the proof even if nested statements change the global remembered statement.
-
-For a delayed proof, override the context explicitly after beginning it:
-```latex
+...
 \begin{proof}
-  \backlinksetcontext{lemma}{lem:earlier}
-  ...
+    \backlinksetcontext{lemma}{lemma-label}%
+    It holds that...
+\end{proof}
+```
+(As the *current context* is local to the current TeX group, it is not necessay
+to clear the context at the end of the proof environment.)
+However, this approach requires the user to repeat the label whose context should be
+used.
+The following commands provide a convenient interface for repeating the last
+context, which is sufficient for proofs which come immediately after the
+environment that they belong to.
+For proofs that come later, `backlinksetcontext` has to be used as in the
+example above.
+
+
+#### `\backlinkremember{type}{label}`
+
+Globally stores `type` and `label` for later use.
+This also calls `\backlinkregister{type}{label}`.
+A new call to `\backlinkremember` will override the previous values,
+so the stored values "remember" the most recent context
+(for which `\backlinkremember` was called).
+This macro should be called at the end of every context.
+
+Calling `\backlinkremember` with an empty `label` is useful to override the
+remembered label:
+```latex
+\begin{lemma}
+    \label{lemma-label}%
+    \backlinksetcontext{lemma}{lemma-label}%
+    ...
+    \backlinkremember{lemma}{lemma-label}
+\end{lemma}
+
+\begin{theorem}% Theorem without a label
+    \backlinksetcontext{theorem}{}
+    ...
+    % The following call to \backlinkremember ensures that the following proof
+    % does not use the context of the previous lemma
+    \backlinkremember{theorem}{}
+\end{theorem}
+\begin{proof}
+    \backlinkuseremember
+    ...
 \end{proof}
 ```
 
-The caller controls which environments count as completed statements.
-If, for example, claim environments are to be handled differently, their wrappers should not update the remembered statement in the same way as top-level statements.
+#### `\backlinkuseremember`
+
+Calls `\backlinksetcontext` with the currently remembered `type` and `context`
+from the last call of `\backlinkremember`.
+
 
 # Printing backlinks
 
-```latex
-\backlinkprint[type]{label}
-```
+#### `\backlinkprint[type]{label}`
 
 Prints backlinks to label, without a heading, paragraph break, font change or box.
 The target type is obtained from registrations in the current run, or from the previous run if the label has not yet been registered.
@@ -238,27 +242,31 @@ If the lower part is already used, tcbline is an alternative.
 Neither tcolorbox nor a theorem package is loaded by thw-backlinks.
 The caller also supplies and translates the heading, e.g. "Referenced in:".
 
-# Suspending collection and explicit records
+# Further commands
 
-```latex
-{\backlinksuspend
-  Material whose references should not generate backlinks.
-}
-```
+#### `\backlinksuspend`
 
-Locally suspends collection of references.
-It does not affect printing or clear the current context.
-At the end of the group, collection resumes with its previous state.
+Locally (that is, in the current TeX group) suspends the collection of references.
+In other words, references from the current group will not be recorded in the
+aux file, and hence will not appear in backlink lists.
+This command does not clear the current context.
 
-The package automatically suspends collection while printing backlinks, while calling the original ref, cref and Cref commands internally, and while reading standard tables of contents/lists via LaTeX's internal starttoc command.
-References in custom repeated material should be surrounded by backlinksuspend as above.
+The package automatically suspends collection while printing backlinks
+(so that a "Lemma X was referenced in Theorem Y" backlink below Lemma X
+is not registered as a reference from X to Y), 
+while calling the original `\ref`, `\cref` and `\Cref` commands internally,
+and while reading standard tables of contents/lists via LaTeX's internal `starttoc` command.
 
-Special reference commands can register a relation explicitly:
-```latex
-\backlinkrecord{target label}{source label}
-```
+#### `\backlinkrecord{target label}{source label}`
 
-This does not create labels or change the context.
+For the purposes of recording backlinks, this command has the same effect as 
+an appeareance of `\ref{target label}` in the context of the `source label`:
+It records a reference from `source label` to `target label` in the aux file
+(unless `backlinksuspend` is active).
+Hence `source label` will appear in the backlink list of `target label` if it
+the types of the labels allow this (as specified by `backlinks-for` and `backlinks-from`)
+
+This command does not create labels or change the context.
 The source label must have been registered in the current compilation, either with backlinkregister or with backlinksetcontext.
 An unregistered nonempty source label produces a warning and the relation is ignored.
 Empty labels are ignored.
@@ -301,7 +309,7 @@ The tracked wrapper supplies the integration which a theorem package would norma
   \backlinkremember{\trackedtype}{\trackedlabel}
   \expandafter\end\expandafter{\trackedtype}
 }
-\AddToHook{env/proof/begin}{\backlinkproofcontext}
+\AddToHook{env/proof/begin}{\backlinkuseremember}
 
 \begin{document}
 \begin{tracked}{definition}{def:compact}

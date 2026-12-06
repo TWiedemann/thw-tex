@@ -41,7 +41,7 @@ backlinks-from/miscthm=
 \backlinkclearcontext
 \backlinksuspend
 \backlinkremember{type}{label%ref}
-\backlinkproofcontext
+\backlinkuseremember
 
 # Explicit relations and output
 \backlinkrecord{target%ref}{source%ref}

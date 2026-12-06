@@ -224,7 +224,7 @@
 		}
 }
 % Copy the remembered statement into the local context without changing it.
-\NewDocumentCommand{\backlinkproofcontext}{}{
+\NewDocumentCommand{\backlinkuseremember}{}{
 	\tl_set_eq:NN \l_thwbl_context_type_tl \g_thwbl_last_type_tl
 	\tl_set_eq:NN \l_thwbl_context_label_tl \g_thwbl_last_label_tl
 }

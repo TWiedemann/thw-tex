@@ -12,16 +12,16 @@ $options = 'backlinks,cleveref'
 $backendSetup = 'backlinks-from/definition={theorem,lemma,example,custom},backlinks-from/lemma={},backlinks-for={definition,lemma,theorem},backlinks-from={lemma}'
 $groupsExpected = @('thm:target','lem:a,lem:b','ex:a','custom:a','thm:target','lem:a','ex:nested','lem:b')
 $recordsExpected = @(
- '\backlinkAuxRecord{def:b}{example}{ex:nested}',
- '\backlinkAuxRecord{def:a}{lemma}{lem:a}',
- '\backlinkAuxRecord{def:b}{lemma}{lem:a}',
- '\backlinkAuxRecord{def:a}{lemma}{lem:b}',
- '\backlinkAuxRecord{thm:target}{lemma}{lem:b}',
- '\backlinkAuxRecord{def:a}{theorem}{thm:target}',
- '\backlinkAuxRecord{def:b}{theorem}{thm:target}',
- '\backlinkAuxRecord{def:a}{example}{ex:a}',
- '\backlinkAuxRecord{def:a}{custom}{custom:a}',
- '\backlinkAuxRecord{def:a}{warning}{warn:a}'
+ '\backlinkAuxRecord{def:b}{ex:nested}',
+ '\backlinkAuxRecord{def:a}{lem:a}',
+ '\backlinkAuxRecord{def:b}{lem:a}',
+ '\backlinkAuxRecord{def:a}{lem:b}',
+ '\backlinkAuxRecord{thm:target}{lem:b}',
+ '\backlinkAuxRecord{def:a}{thm:target}',
+ '\backlinkAuxRecord{def:b}{thm:target}',
+ '\backlinkAuxRecord{def:a}{ex:a}',
+ '\backlinkAuxRecord{def:a}{custom:a}',
+ '\backlinkAuxRecord{def:a}{warn:a}'
 )
 function Assert-True([bool]$condition, [string]$message) {
  if (-not $condition) { throw "$message. Files: $testRoot" }
@@ -113,10 +113,14 @@ try {
  $layoutFixture = if ($spacingLayout -eq 'unboxed') { $spacingFixture.Replace('mode=boxes','mode=paper').Replace('ENDMARK','\begin{lemenumerate}\item ENDMARK\end{lemenumerate}') } else { $spacingFixture }
  $spacingGaps = @{}
  $spacingAfterGaps = @{}
- foreach ($spacingMode in @('plain-box','plain-text','parskip-box','parskip-text','custom-gap','after-gap-text','after-parskip-text','no-list-text','no-list-after-text','internal-text','internal-after-text')) {
+ $spacingModes = @('plain-box','plain-text','parskip-box','parskip-text','custom-gap','after-gap-text','after-parskip-text','no-list-text','no-list-after-text','internal-text','internal-after-text')
+ if ($spacingLayout -eq 'boxed') {
+  $spacingModes += @('plain-proof','parskip-proof','after-gap-proof','after-parskip-proof','no-list-proof','no-list-parskip-proof','no-list-parskip-text')
+ }
+ foreach ($spacingMode in $spacingModes) {
   $name = "spacing-$spacingLayout-$spacingMode"
   $parskip = if ($spacingMode -like '*parskip*') { '\usepackage{parskip}' } else { '' }
-  $follow = if ($spacingMode.EndsWith('-text')) { 'FOLLOWMARK' } else { '' }
+  $follow = if ($spacingMode.EndsWith('-text')) { 'FOLLOWMARK' } elseif ($spacingMode.EndsWith('-proof')) { '\begin{proof}FOLLOWMARK\end{proof}' } else { '' }
   $customGap = if ($spacingMode -eq 'custom-gap') { '\makeatletter\setlength{\@thwthm@beforebacklinkspaceboxed}{7pt}\makeatother' } else { '\makeatletter\setlength{\@thwthm@beforebacklinkspaceboxed}{2pt}\makeatother' }
   if ($spacingLayout -eq 'unboxed') { $customGap = $customGap.Replace('beforebacklinkspaceboxed','beforebacklinkspaceunboxed') }
   $customGap += '\makeatletter\setlength{\@thwthm@afterbacklinkspaceboxed}{0pt}\setlength{\@thwthm@afterbacklinkspaceunboxed}{0pt}\makeatother'
@@ -141,7 +145,7 @@ try {
   }
   Assert-True ($null -ne $endWord -and $null -ne $backlinkWord) 'Missing spacing markers'
   $spacingGaps[$spacingMode] = [double]::Parse($backlinkWord.yMin,[cultureinfo]::InvariantCulture) - [double]::Parse($endWord.yMax,[cultureinfo]::InvariantCulture)
-  if ($spacingMode.EndsWith('-text')) {
+  if ($spacingMode.EndsWith('-text') -or $spacingMode.EndsWith('-proof')) {
    $followWord = @($words | Where-Object { $_.InnerText -eq 'FOLLOWMARK' })[0]
    Assert-True ($null -ne $followWord) 'Missing following-text marker'
    $spacingAfterGaps[$spacingMode] = [double]::Parse($followWord.yMin,[cultureinfo]::InvariantCulture) - [double]::Parse($backlinkWord.yMax,[cultureinfo]::InvariantCulture)
@@ -161,6 +165,15 @@ try {
  }
  if ($spacingLayout -eq 'boxed') {
   Assert-True ([Math]::Abs($spacingAfterGaps['plain-text'] - $spacingAfterGaps['parskip-text']) -lt 0.02) 'Spacing after backlinks depends on parskip'
+  # A proof must merge its pre-skip with the normal box after-skip, just as without backlinks.
+  foreach ($mode in @('plain','parskip')) {
+   $noListPrefix = if ($mode -eq 'plain') { 'no-list' } else { 'no-list-parskip' }
+   $proofDelta = $spacingAfterGaps["$mode-proof"] - $spacingAfterGaps["$mode-text"]
+   $noListDelta = $spacingAfterGaps["$noListPrefix-proof"] - $spacingAfterGaps["$noListPrefix-text"]
+   Assert-True ([Math]::Abs($proofDelta - $noListDelta) -lt 0.02) "Proof pre-skip does not merge with the backlink after-skip: $mode"
+   $extraMode = if ($mode -eq 'plain') { 'after-gap-proof' } else { 'after-parskip-proof' }
+   Assert-True ([Math]::Abs($spacingAfterGaps[$extraMode] - $spacingAfterGaps["$mode-proof"] - 7*72/72.27) -lt 0.02) "Extra after-gap before proof incorrect: $mode"
+  }
  }
  Write-Output "PASS fixed $spacingLayout backlink spacing"
  }
