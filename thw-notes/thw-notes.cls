@@ -186,6 +186,80 @@
 	}{}%
 }{}
 
+%%% ----- Lecture ends -----
+
+\newcommand{\lectureendfont}{\footnotesize\itshape}
+
+\ExplSyntaxOn
+\bool_new:N \g_thwnotes_lectureend_all_bool % Show every lecture cycle.
+\bool_gset_true:N \g_thwnotes_lectureend_all_bool
+\seq_new:N \g_thwnotes_lectureend_ranges_seq % Inclusive ranges {first}{last}.
+\seq_new:N \l_thwnotes_lectureend_match_seq % Captured endpoints of a filter entry.
+\msg_new:nnn {thw-notes}{invalid-lectureend-filter}
+	{Invalid~lecture~cycle~filter~'#1'.~Use~integers~or~ascending~integer~ranges.}
+
+% #1: one filter entry; store an integer as a one-element range.
+\cs_new_protected:Npn \__thwnotes_lectureend_filter:n #1 {
+	\regex_extract_once:nnNTF
+		{\A\s*([+-]?[0-9]+)\s*(?:-\s*([+-]?[0-9]+)\s*)?\Z}
+		{#1}\l_thwnotes_lectureend_match_seq {
+		\tl_set:Ne \l_tmpa_tl {\seq_item:Nn \l_thwnotes_lectureend_match_seq {2}}
+		\tl_set:Ne \l_tmpb_tl {\seq_item:Nn \l_thwnotes_lectureend_match_seq {3}}
+		\tl_if_empty:NT \l_tmpb_tl {\tl_set_eq:NN \l_tmpb_tl \l_tmpa_tl}
+		\int_compare:nNnTF {\l_tmpa_tl} > {\l_tmpb_tl}
+			{\msg_error:nnn {thw-notes}{invalid-lectureend-filter}{#1}}
+			{
+				\seq_gput_right:Ne \g_thwnotes_lectureend_ranges_seq
+					{{\int_eval:n {\l_tmpa_tl}}{\int_eval:n {\l_tmpb_tl}}}
+			}
+	}{
+		\msg_error:nnn {thw-notes}{invalid-lectureend-filter}{#1}
+	}
+}
+
+% Replace the global selection; "all" enables all keys, an empty list none.
+\NewDocumentCommand{\showlectureend}{m}{
+	\group_begin:
+		\seq_gclear:N \g_thwnotes_lectureend_ranges_seq
+		\str_if_eq:eeTF {\tl_trim_spaces:n {#1}} {all}
+			{\bool_gset_true:N \g_thwnotes_lectureend_all_bool}
+			{
+				\bool_gset_false:N \g_thwnotes_lectureend_all_bool
+				\clist_map_inline:nn {#1}{\__thwnotes_lectureend_filter:n {##1}}
+			}
+	\group_end:
+}
+
+% #1: key, #2/#3: inclusive range endpoints.
+\prg_new_conditional:Npnn \__thwnotes_lectureend_in_range:nnn #1#2#3 {T} {
+	\int_compare:nNnTF {#1} < {#2}
+		{\prg_return_false:}
+		{
+			\int_compare:nNnTF {#1} > {#3}
+				{\prg_return_false:}{\prg_return_true:}
+		}
+}
+
+% #1: lecture number, #2: date; keep font changes local to the note.
+\cs_new_protected:Npn \__thwnotes_lectureend_print:nn #1#2 {
+	\marginpar{\lectureendfont\GetTranslation{Lecture-End}~#1\GetTranslation{Lecture-End-Suffix}\\#2}
+}
+
+% #1: cycle key, #2: lecture number, #3: date.
+\NewDocumentCommand{\lectureend}{m m m}{
+	\bool_if:NTF \g_thwnotes_lectureend_all_bool
+		{\__thwnotes_lectureend_print:nn {#2}{#3}}
+		{
+			\seq_map_inline:Nn \g_thwnotes_lectureend_ranges_seq {
+				\__thwnotes_lectureend_in_range:nnnT {#1} ##1 {
+					\__thwnotes_lectureend_print:nn {#2}{#3}
+					\seq_map_break:
+				}
+			}
+		}
+}
+\ExplSyntaxOff
+
 %%% ----- Global settings -----
 
 % No page break right before the beginning of a list

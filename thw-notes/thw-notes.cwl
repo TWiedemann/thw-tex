@@ -39,6 +39,9 @@ thmtoc=#thmlemdef,thmdef
 \semester{semester}
 \logo{logo}
 \basedon{text}
+\lectureend{key}{lecture}{date}
+\showlectureend{keys}
+\lectureendfont
 
 \printallthmtocs
 

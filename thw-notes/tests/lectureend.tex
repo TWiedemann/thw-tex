@@ -1,0 +1,39 @@
+\PassOptionsToPackage{french}{babel}
+\documentclass[backlinks=false,% BASE
+]{thw-notes}
+\usepackage{hyperref}
+\begin{document}
+\selectlanguage{english}
+\section{Lecture ends}
+DEFAULTMARK\lectureend{2026}{11}{11.01.2026}
+\clearpage
+\showlectureend{1-3, 5}
+Selected key 1.\lectureend{1}{1}{01.02.2026}
+\par Selected key 2.\lectureend{2}{2}{02.02.2026}
+\par Selected key 3.\lectureend{3}{3}{03.02.2026}
+\par Excluded key 4.\lectureend{4}{4}{04.02.2026}
+\par Selected key 5.\lectureend{5}{5}{05.02.2026}
+\clearpage
+{\showlectureend{2, 1 - 3, 2-4}}
+Overlapping ranges.\lectureend{2}{22}{22.03.2026}
+\par Excluded key 5.\lectureend{5}{25}{25.03.2026}
+\clearpage
+\showlectureend{}
+Hidden.\lectureend{2}{32}{12.04.2026}
+\clearpage
+\showlectureend{all}
+\begin{lemma}{}{}{}A statement.\end{lemma}
+\lectureend{2026}{41}{11.05.2026}
+\par
+\renewcommand{\lectureendfont}{\scriptsize\bfseries}
+Customized note.\lectureend{2027}{42}{12.05.2026}
+\par
+After the note.
+\clearpage
+\renewcommand{\lectureendfont}{}
+\selectlanguage{german}
+German note.\lectureend{2026}{43}{13.05.2026}
+\par
+\selectlanguage{french}
+French note.\lectureend{2026}{44}{14.05.2026}
+\end{document}
