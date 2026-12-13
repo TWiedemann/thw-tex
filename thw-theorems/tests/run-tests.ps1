@@ -80,7 +80,7 @@ try {
   $heading = if ($variant -eq 'german') { 'Referenziert in:' } else { 'Referenced in:' }
   Assert-True (([regex]::Matches($pdfText,[regex]::Escape($heading))).Count -eq 3) 'Missing or empty automatic footzones'
   if ($variant -ne 'german') {
-   Assert-True ($pdfText -match 'Referenced in:\s*Theorem [0-9.]+; Lemmas [0-9.]+, [0-9.]+; Example [0-9.]+; Custom [0-9.]+') 'Incorrect automatic formatted list'
+   Assert-True ($pdfText -match 'Referenced in:\s*Theorem [0-9.]+; Lemmas [0-9.]+, [0-9.]+; Example [0-9.]+; Custom [0-9.]+\.') 'Incorrect automatic formatted list'
   }
   if ($variant -eq 'mixed') {
    Assert-True ($pdfText.Contains([char]12)) 'Box page-break fixture did not break'
@@ -200,8 +200,52 @@ try {
   Invoke-Compile $mode
   Invoke-Compile $mode
   $pdfText = (& pdftotext -layout "$mode.pdf" -) -join ' '
-  Assert-True ($pdfText -match 'Referenced in:\s*1\.2, 1\.3') 'Incorrect plain theorem backlink list'
+  Assert-True ($pdfText -match 'Referenced in:\s*1\.2, 1\.3\.') 'Incorrect plain theorem backlink list'
   Assert-True (-not ((Get-Content -LiteralPath "$mode.log" -Raw).Contains('Backlinks have changed'))) 'Plain theorem data did not stabilize'
+  Write-Output "PASS $mode"
+ }
+ # Item references use cleveref sorting without changing ordinary references.
+ $itemFixture = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'thmitemcref.tex') -Raw
+ foreach ($mode in @('item-hyperref','item-no-hyperref','item-nosort','item-no-cleveref','item-no-packages')) {
+  $hasCleveref = $mode -notin @('item-no-cleveref','item-no-packages')
+  $hasHyperref = $mode -notin @('item-no-hyperref','item-no-packages')
+  $hyperref = if ($hasHyperref) { '\usepackage{hyperref}' } else { '' }
+  $cleverOptions = if ($mode -eq 'item-nosort') { 'nosort' } else { 'sort&compress' }
+  $cleverPackage = if ($hasCleveref) { "\usepackage[$cleverOptions]{cleveref}" } else { '' }
+  $thwOptions = if ($hasCleveref) { ',cleveref' } else { '' }
+  $source = $itemFixture.Replace('% HYPERREF',$hyperref).Replace('% CLEVERPACKAGE',$cleverPackage).Replace('% THWOPTIONS',$thwOptions)
+  Set-Content -LiteralPath "$mode.tex" -Value $source -Encoding UTF8
+  Invoke-Compile $mode
+  Invoke-Compile $mode
+  $pdfText = (& pdftotext -layout "$mode.pdf" -) -join ' '
+  $expectedRefs = if ($hasCleveref) {
+   @('Pair: Lemma 1.1 (a), (b).','Triple: Lemma 1.1 (a), (b), (c).','Single: Lemma 1.1 (b).','Starred: Lemma 1.1 (a), (c).','Plain pair: 1.1 (a), (b).','Plain triple: 1.1 (a), (b), (c).','Plain starred: 1.1 (a), (c).')
+  } else {
+   @('Plain pair: 1.1 (b), (a).','Plain triple: 1.1 (c), (a), (b).','Plain starred: 1.1 (c), (a).','Fallback: 1.1 (b), (a).','Fallback starred: 1.1 (c), (a).')
+  }
+  foreach ($expected in ($expectedRefs + 'Plain single: 1.1 (b).')) {
+   Assert-True ($pdfText.Contains($expected)) "Incorrect item reference: $expected"
+  }
+  $log = Get-Content -LiteralPath "$mode.log" -Raw
+  $expectedWarnings = if ($hasCleveref) { 0 } else { 2 }
+  Assert-True ([regex]::Matches($log,'\\thmitemcref requires cleveref').Count -eq $expectedWarnings) 'Incorrect number of missing cleveref warnings'
+  if ($hasCleveref) {
+   $ordinary = if ($mode -eq 'item-nosort') { 'Ordinary: (b) and (a).' } else { 'Ordinary: (a) and (b).' }
+   Assert-True ($pdfText.Contains($ordinary)) 'Ordinary cleveref formatting or sorting changed'
+   $flag = if ($mode -eq 'item-nosort') { 'OFF' } else { 'ON' }
+   Assert-True ($log.Contains("ITEM-SORT-$flag") -and $log.Contains("ITEM-COMPRESS-$flag")) 'Cleveref options changed'
+  }
+  $aux = Get-Content -LiteralPath "$mode.aux" -Raw
+  Assert-True ($aux.Contains('\backlinkAuxRecord{lem:target}{thm:source}')) 'Theorem backlink was not recorded'
+  if ($hasHyperref) {
+   # The fixture disables PDF compression so link annotations can be checked.
+   $pdf = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $testRoot "$mode.pdf")))
+   $links = @([regex]::Matches($pdf,'(?s)/Subtype /Link.*?endobj') | ForEach-Object Value)
+   $expectedTheoremLinks = if ($hasCleveref) { 6 } else { 4 }
+   $expectedItemLinks = if ($hasCleveref) { 2 } else { 0 }
+   Assert-True (@($links | Where-Object { $_ -match '/D \(thmcounter\.1\.1\)' }).Count -eq $expectedTheoremLinks) 'Expected one theorem link per unstarred item reference'
+   Assert-True (@($links | Where-Object { $_ -match '/D \(Item\.' }).Count -eq $expectedItemLinks) 'Item references created nested or starred hyperlinks'
+  }
   Write-Output "PASS $mode"
  }
  # Activation must not configure filters, and false must not load the backend.

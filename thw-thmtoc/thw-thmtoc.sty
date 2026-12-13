@@ -34,6 +34,22 @@
 \RequirePackage{titletoc} % For creating custom tocs
 \RequirePackage{etoolbox} % For control structures such as \ifblank
 
+%% ----- Configuring thmtoc lists -----
+\ExplSyntaxOn
+% Maps each thmtoc identifier to its comma-separated list.
+\prop_new:N \g_thwthmtoc_lists_prop
+\NewDocumentCommand{\setthmtocenvs}{m m}{
+	\prop_gput:Nnn \g_thwthmtoc_lists_prop {#1} {#2}
+}
+\NewExpandableDocumentCommand{\getthmtocenvs}{m}{
+	\prop_item:Nn \g_thwthmtoc_lists_prop {#1}
+}
+% In the inline code, #1 is the registered identifier.
+\cs_new_protected:Npn \thwthmtoc_map_ids_inline:n #1 {
+	\prop_map_inline:Nn \g_thwthmtoc_lists_prop {#1}
+}
+\ExplSyntaxOff
+
 %% ----- Internal package commands -----
 
 % Internal name for #1. Thus this is thmtoc if #1 is blank and thmtoc_#1 otherwise.
@@ -130,6 +146,25 @@
 \newcommand{\thmtocaddchapter}[2][]{\@thmtoc@headertotoc[#1]{chapter}{#2}}
 \newcommand{\thmtocaddsection}[2][]{\@thmtoc@headertotoc[#1]{section}{#2}}
 \newcommand{\thmtocaddsubsection}[2][]{\@thmtoc@headertotoc[#1]{subsection}{#2}}
+
+% #1 is the single-list command; #2 is the heading text.
+\ExplSyntaxOn
+\cs_new_protected:Npn \__thwthmtoc_add_header_to_all:Nn #1#2 {
+	\thwthmtoc_map_ids_inline:n {#1[##1]{#2}}
+}
+\newcommand{\thmtocaddparttoall}[1]{
+	\__thwthmtoc_add_header_to_all:Nn \thmtocaddpart {#1}
+}
+\newcommand{\thmtocaddchaptertoall}[1]{
+	\__thwthmtoc_add_header_to_all:Nn \thmtocaddchapter {#1}
+}
+\newcommand{\thmtocaddsectiontoall}[1]{
+	\__thwthmtoc_add_header_to_all:Nn \thmtocaddsection {#1}
+}
+\newcommand{\thmtocaddsubsectiontoall}[1]{
+	\__thwthmtoc_add_header_to_all:Nn \thmtocaddsubsection {#1}
+}
+\ExplSyntaxOff
 
 % Add entry to thmtoc file.
 % #1 (optional): Internal thmtoc name.

@@ -105,61 +105,6 @@
 	\PassOptionsToPackage{cleveref=false}{thw-theorems}
 }
 
-%% thmtoc settings
-% thmtoc: Theorems, Lemmas, Definitions
-\ifdefstring{\@thwnotes@thmtoc}{thmlemdef}{
-	\PassOptionsToPackage{
-		thmtoc1={theorem,corollary},
-		thmtoc2={lemma,proposition,lemcorollary},
-		thmtoc3={definition,notation}
-	}{thw-theorems}
-	\newcommand{\printallthmtocs}{
-		\newpage
-		\pdfbookmark{\GetTranslation{Theorem-List}}{thmtoc-thm}
-		\printthmtoc[1]{\GetTranslation{Theorem-List}}
-		\newpage
-		\pdfbookmark{\GetTranslation{Lemma-Proposition-List}}{thmtoc-lem}
-		\printthmtoc[2]{\GetTranslation{Lemma-Proposition-List}}
-		\newpage
-		\pdfbookmark{\GetTranslation{Definition-List}}{thmtoc-def}
-		\printthmtoc[3]{\GetTranslation{Definition-List}}
-	}
-	\newcommand{\allthmtocaddchapter}[1]{
-		\thmtocaddchapter[1]{#1}
-		\thmtocaddchapter[2]{#1}
-		\thmtocaddchapter[3]{#1}
-	}
-	\newcommand{\allthmtocaddsection}[1]{
-		\thmtocaddsection[1]{#1}
-		\thmtocaddsection[2]{#1}
-		\thmtocaddsection[3]{#1}
-	}
-}{}
-
-% thmtoc: Theorems and Lemmas, Definitions
-\ifdefstring{\@thwnotes@thmtoc}{thmdef}{
-	\PassOptionsToPackage{
-		thmtoc1={theorem,corollary,lemma,proposition,lemcorollary},
-		thmtoc2={definition,notation}
-	}{thw-theorems}
-	\newcommand{\printallthmtocs}{
-		\newpage
-		\pdfbookmark{\GetTranslation{Theorem-Lemma-List}}{thmtoc-thm}
-		\printthmtoc[1]{\GetTranslation{Theorem-Lemma-List}}
-		\newpage
-		\pdfbookmark{\GetTranslation{Definition-List}}{thmtoc-def}
-		\printthmtoc[2]{\GetTranslation{Definition-List}}
-	}
-	\newcommand{\allthmtocaddchapter}[1]{
-		\thmtocaddchapter[1]{#1}
-		\thmtocaddchapter[2]{#1}
-	}
-	\newcommand{\allthmtocaddsection}[1]{
-		\thmtocaddsection[1]{#1}
-		\thmtocaddsection[2]{#1}
-	}
-}{}
-
 %% Mode of thw-notes
 % boxes mode (uses tcolorboxes)
 \ifdefstring{\@thwnotes@mode}{boxes}{
@@ -167,8 +112,62 @@
 }{}
 % In mode "paper", there is nothing to actually do
 
-% Finally, load thw-theorems
 \RequirePackage{thw-theorems}
+
+%% thmtoc settings
+
+% thmtoc: Theorems, Lemmas, Definitions, Algorithms
+\ifdefstring{\@thwnotes@thmtoc}{thmlemdefalgo}{
+	\setthmtocenvs{thm}{theorem,corollary}
+	\setthmtocenvs{lem}{lemma,proposition,lemcorollary}
+	\setthmtocenvs{def}{definition,notation}
+	\setthmtocenvs{algo}{algorithm}
+	\newcommand{\printallthmtocs}{
+		\newpage
+		\pdfbookmark{\GetTranslation{Theorem-List}}{thmtoc-thm}
+		\printthmtoc[thm]{\GetTranslation{Theorem-List}}
+		\newpage
+		\pdfbookmark{\GetTranslation{Lemma-Proposition-List}}{thmtoc-lem}
+		\printthmtoc[lem]{\GetTranslation{Lemma-Proposition-List}}
+		\newpage
+		\pdfbookmark{\GetTranslation{Definition-List}}{thmtoc-def}
+		\printthmtoc[def]{\GetTranslation{Definition-List}}
+		\pdfbookmark{\GetTranslation{Algorithm-List}}{thmtoc-algo}
+		\printthmtoc[algo]{\GetTranslation{Algorithm-List}}
+	}
+}{}
+
+% thmtoc: Theorems, Lemmas, Definitions
+\ifdefstring{\@thwnotes@thmtoc}{thmlemdef}{
+	\setthmtocenvs{thm}{theorem,corollary}
+	\setthmtocenvs{lem}{lemma,proposition,lemcorollary}
+	\setthmtocenvs{def}{definition,notation}
+	\newcommand{\printallthmtocs}{
+		\newpage
+		\pdfbookmark{\GetTranslation{Theorem-List}}{thmtoc-thm}
+		\printthmtoc[thm]{\GetTranslation{Theorem-List}}
+		\newpage
+		\pdfbookmark{\GetTranslation{Lemma-Proposition-List}}{thmtoc-lem}
+		\printthmtoc[lem]{\GetTranslation{Lemma-Proposition-List}}
+		\newpage
+		\pdfbookmark{\GetTranslation{Definition-List}}{thmtoc-def}
+		\printthmtoc[def]{\GetTranslation{Definition-List}}
+	}
+}{}
+
+% thmtoc: Theorems and Lemmas, Definitions
+\ifdefstring{\@thwnotes@thmtoc}{thmdef}{
+	\setthmtocenvs{thm}{theorem,corollary,lemma,proposition,lemcorollary}
+	\setthmtocenvs{def}{definition,notation}
+	\newcommand{\printallthmtocs}{
+		\newpage
+		\pdfbookmark{\GetTranslation{Theorem-Lemma-List}}{thmtoc-thm}
+		\printthmtoc[thm]{\GetTranslation{Theorem-Lemma-List}}
+		\newpage
+		\pdfbookmark{\GetTranslation{Definition-List}}{thmtoc-def}
+		\printthmtoc[def]{\GetTranslation{Definition-List}}
+	}
+}{}
 
 %%% ----- Private comments -----
 

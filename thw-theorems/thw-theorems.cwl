@@ -24,15 +24,6 @@ additional-environments=
 tcb-environments=
 tcb-default
 italic-environments=
-thmtoc1=
-thmtoc2=
-thmtoc3=
-thmtoc4=
-thmtoc5=
-thmtoc6=
-thmtoc7=
-thmtoc8=
-thmtoc9=
 #endkeyvals
 
 \settcbcolor{envname}{colbackcolor}{colframecolor}

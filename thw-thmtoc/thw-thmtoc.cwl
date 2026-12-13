@@ -7,6 +7,8 @@ thmtoc-head=
 #endkeyvals
 
 \thmtocmark{entryname}
+\setthmtocenvs{identifier}{list}
+\getthmtocenvs{identifier}
 
 # Printing thmtocs
 \printthmtocas{sec-cmd}{name}
@@ -27,15 +29,19 @@ thmtoc-head=
 
 \thmtocaddpart{name}
 \thmtocaddpart[thmtoc]{name}
+\thmtocaddparttoall{name}
 
 \thmtocaddchapter{name}
 \thmtocaddchapter[thmtoc]{name}
+\thmtocaddchaptertoall{name}
 
 \thmtocaddsection{name}
 \thmtocaddsection[thmtoc]{name}
+\thmtocaddsectiontoall{name}
 
 \thmtocaddsubsection{name}
 \thmtocaddsubsection[thmtoc]{name}
+\thmtocaddsubsectiontoall{name}
 
 \thmtocaddentry{number}{name}
 \thmtocaddentry{number}{name}[style]

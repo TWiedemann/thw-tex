@@ -11,8 +11,6 @@
 
 %%% ----- Package options -----
 
-\newcommand{\@thwthm@maxnumthmtocs}{9}
-
 \ExplSyntaxOn
 % Define clist (comma-separated list) variables
 \clist_new:N \l_thwthm_tcbenvs % List of environments for which tcolorbox is used
@@ -59,19 +57,6 @@
 	% Environments with italic content
 	italic-environments.code = {
 		\clist_set:Nn \l_thwthm_italicenvs {#1} % Store argument as clist
-	}
-}
-% Package options thmtoc1, thmtoc2, ..., thmtoc9. The argument given to these
-% options is the list of environments which use the corresponding thmtoc.
-\int_step_inline:nnn{1}{\@thwthm@maxnumthmtocs}{%
-	% Define clist containing the environments in thmtoc with number #1.
-	% We use \clist_new:c instead of \clist_new:N so that "#1" in the list name
-	% is properly evaluated.
-	\clist_new:c { l_thwthm_thmtoc#1_envs }
-	\DeclareKeys{
-		thmtoc#1 .code = {
-            \clist_set:cn { l_thwthm_thmtoc#1_envs } { ##1 }
-		}
 	}
 }
 \ExplSyntaxOff
@@ -318,6 +303,17 @@
 
 %%% ----- Definition of theorem-like environments -----
 
+% #1 is the environment name; #2 is the entry text.
+\ExplSyntaxOn
+\cs_new_protected:Npn \__thwthm_add_thmtoc_entries:nn #1#2 {
+	\thwthmtoc_map_ids_inline:n {
+		\exp_args:Ne \clist_if_in:nnT {\getthmtocenvs{##1}} {#1} {
+			\thmtocaddentry[##1]{\thethmcounter}{#2}
+		}
+	}
+}
+\ExplSyntaxOff
+
 %%% -- Commands for defining unboxed environments --
 
 % Settings for fonts used by all unboxed environments.
@@ -361,13 +357,7 @@
 			\ifblank{##2}{}{
 				\@ifpackageloaded{cleveref}{\label[#1]{##2}}{\label{##2}}% Set label
 			}
-			% "for loop" over all possible thmtocs
-			% Note: The number of "#" doubles for each step, so ####1 is the "third level"
-			\int_step_inline:nnn{1}{\@thwthm@maxnumthmtocs}{%
-				\clist_if_in:cnT {l_thwthm_thmtoc####1_envs} {#1}{
-					\thmtocaddentry[####1]{\thethmcounter}{##3}
-				}
-			}
+			\__thwthm_add_thmtoc_entries:nn {#1}{##3}
 		}{% End of wrapper environment
 			% Print backlink
 			\@thwthm@backlinkprint{#1}{##2}{% Separator before backlink list
@@ -482,12 +472,7 @@
 			}{
 				\begin{tcb-#1}{##1}{##2}
 			}
-			% "for loop" over all possible thmtocs
-			\int_step_inline:nnn{1}{\@thwthm@maxnumthmtocs}{%
-				\clist_if_in:cnT {l_thwthm_thmtoc####1_envs} {#1}{
-					\thmtocaddentry[####1]{\thethmcounter}{##3}
-				}
-			}
+			\__thwthm_add_thmtoc_entries:nn {#1}{##3}
 		}{% End of wrapper environment
 			% End internal tcb-environment
 			% Backlinks are printed either in or after box

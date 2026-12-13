@@ -10,9 +10,8 @@ a thmtoc "List of Theorems and Lemmas" and a thmtoc "List of Definitions".
 we decide on "thm" for the first thmtoc and "def" for the second thmtoc.
 The data of the thmtocs will be stored in the files "main.thmtoc_thm" and
 "main.thmtoc_def" where "main.tex" is the name of your main tex file.
-- If we want to use only one thmtoc, then we do not have to specify an internal name:
-All commands that use the internal name accept it as an optional argument, and if
-it is not given, then "main.thmtoc" is used instead.
+- To use the default thmtoc, omit the optional identifier when printing or adding
+  entries. Its data is stored in "main.thmtoc".
 
 # Loading the package and package options
 
@@ -44,6 +43,29 @@ Of course, these thmtocs will be empty in our current example because we did
 not yet tell LaTeX with which entries they should be filled.
 
 # Filling a thmtoc
+
+## Registering and retrieving lists
+
+`\setthmtocenvs{thmtoc}{list}` stores a comma-separated list of strings under
+the given identifier `thmtoc`.
+The identifier `thmtoc` can be anything, but it should usually be the internal name
+of a thmtoc.
+Use `\setthmtocenvs{}{list}` for the default thmtoc.
+Another call with the same identifier replaces the previously stored list.
+
+These lists are not used for anything by thw-thmtoc, but other packages may use
+them to manage the thmtocs that they define.
+The expectation is that the list stored with a thmtoc is the list of environments
+which are collected in a thmtoc.
+
+`\getthmtocenvs{thmtoc}` expands to the currently stored comma-separated list.
+Use `\getthmtocenvs{}` for the default thmtoc. An unknown identifier expands to
+an empty result.
+
+Packages can use the expl3 function `\thwthmtoc_map_ids_inline:n {code}` to run
+code for every registered identifier. In the inline code, `#1` is the identifier.
+For a usage example, look into the thw-theorems package.
+
 
 ## Main entries
 
@@ -108,9 +130,18 @@ To do so, you can use the commands `\thmtocaddpart`, `\thmtocaddchapter`, `\thmt
 \thmtocaddsection[thm]{Section name}
 \thmtocaddsection[def]{Section name}
 ```
-Here the name of the section has to be repeated (but nothing prevents you from
-supplying a name that is different from the actual section name) and the command
-has to be used once for every thmtoc which should contain the section.
+Each call adds the heading to one thmtoc. You can supply a different heading
+from the one used in the document.
+
+Use `\thmtocaddparttoall{title}`, `\thmtocaddchaptertoall{title}`,
+`\thmtocaddsectiontoall{title}`, or `\thmtocaddsubsectiontoall{title}` to add
+the current heading to every thmtoc that was registered with `\setthmtocenvs`. A thmtoc
+registered with an empty list of environment names also receives the heading.
+
+```latex
+\section{Section name}
+\thmtocaddsectiontoall{Section name}
+```
 
 The commands `\thmtocaddpart`, `\thmtocaddchapter`, `\thmtocaddsection`, `\thmtocaddsubsection`
 differ only by the formatting of the desired entry in the thmtoc. If you use
