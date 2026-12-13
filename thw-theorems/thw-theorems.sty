@@ -641,45 +641,63 @@
 \newtheorem{claimproof}{\protect\GetTranslation{proof}}
 
 %%% ----- Referencing commands -----
-% \thmitemref{thm-label}{item-label} produces a reference to x.y~(i) where
-% x.y is the number of the theorem thm-label and (i) is the number of the item
-% item-label. The hyperlink goes to thm-label.
-% The starred version does not produce a hyperlink.
-\NewDocumentCommand{\thmitemref}{s m m}{%
-	\IfBooleanTF{#1}{%
-		% Starred command
-		\@ifpackageloaded{hyperref}{%
-			\ref*{#2}~\ref*{#3}%
-		}{%
-			\ref{#2}~\ref{#3}%
-		}%
-	}{%
-		% Unstarred command
-		\@ifpackageloaded{hyperref}{%
-			\hyperref[#2]{\ref*{#2}~\ref*{#3}}%
-		}{%
-			\ref{#2}~\ref{#3}%
-		}%
+\ExplSyntaxOn
+% #1: optional star, #2: item labels. Without cleveref, retain input order.
+\cs_new_protected:Npn \__thwthm_itemref_plain:nn #1#2 {
+	\bool_set_true:N \l_tmpa_bool
+	\clist_map_inline:nn {#2}{
+		\bool_if:NF \l_tmpa_bool {,\space}
+		\bool_set_false:N \l_tmpa_bool
+		\ref #1 {##1}
 	}
 }
-% \thmitemcref works like \thmitemref, but prepends the environment name of thm-label.
-\NewDocumentCommand{\thmitemcref}{s m m}{%
-	\IfBooleanTF{#1}{%
-		% Starred command
-		\@ifpackageloaded{hyperref}{%
-			\namecref{#2}~\ref*{#2}~\ref*{#3}%
-		}{%
-			\namecref{#2}~\ref{#2}~\ref{#3}%
-		}%
-	}{%
-		% Unstarred command
-		\@ifpackageloaded{hyperref}{%
-			\namecref{#2}~\hyperref[#2]{\ref*{#2}~\ref*{#3}}%
-		}{%
-			\namecref{#2}~\ref{#2}~\ref{#3}%
-		}%
-	}%
+% #1: optional star, #2: item labels. Preserve ordinary ref for a single item.
+\cs_new_protected:Npn \__thwthm_itemref_labels:nn #1#2 {
+	\clist_set:Ne \l_tmpa_clist {#2}
+	\int_compare:nNnTF {\clist_count:N \l_tmpa_clist} = {1}
+		{\ref #1 {\clist_use:Nn \l_tmpa_clist {,}}}
+		{
+			\@ifpackageloaded{cleveref}{
+				% Sort individual items without forming ranges or affecting other references.
+				\@cref@sorttrue
+				\@cref@compressfalse
+				\renewcommand{\crefpairconjunction}{,\space}
+				\renewcommand{\crefmiddleconjunction}{,\space}
+				\renewcommand{\creflastconjunction}{,\space}
+				\labelcref #1 {\clist_use:Nn \l_tmpa_clist {,}}
+			}{
+				\exp_args:NnV \__thwthm_itemref_plain:nn {#1}\l_tmpa_clist
+			}
+		}
 }
+% #1: optional star, #2: theorem label, #3: comma-separated item labels.
+% Link the entire number and item list to the theorem, unless starred.
+\NewDocumentCommand{\thmitemref}{s m m}{
+	\group_begin:
+		\@ifpackageloaded{hyperref}{
+			\IfBooleanTF{#1}{
+				\ref*{#2}\nobreakspace\__thwthm_itemref_labels:nn {*}{#3}
+			}{
+				\hyperref[#2]{\ref*{#2}\nobreakspace\__thwthm_itemref_labels:nn {*}{#3}}
+			}
+		}{
+			\ref{#2}\nobreakspace\__thwthm_itemref_labels:nn {}{#3}
+		}
+	\group_end:
+}
+% Add the theorem type name to the otherwise identical item reference.
+\NewDocumentCommand{\thmitemcref}{s m m}{
+	\@ifpackageloaded{cleveref}{
+		\namecref{#2}\nobreakspace
+	}{
+		\PackageWarning{thw-theorems}{
+			\string\thmitemcref\space requires~cleveref.\MessageBreak
+			Using~\string\thmitemref
+		}
+	}
+	\IfBooleanTF{#1}{\thmitemref*{#2}{#3}}{\thmitemref{#2}{#3}}
+}
+\ExplSyntaxOff
 % Uses the short version of "Claim", e.g. "Cl."
 \newcommand{\claimshortref}[1]{\GetTranslation{Claim-short}~\ref{#1}}
 

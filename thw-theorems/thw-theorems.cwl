@@ -155,10 +155,10 @@ thmtoc9=
 \begin{claimproof}[name]#\env
 \end{claimproof}
 
-\thmitemref{theorem%ref}{item%ref}
-\thmitemref*{theorem%ref}{item%ref}
-\thmitemcref{theorem%ref}{item%ref}
-\thmitemcref*{theorem%ref}{item%ref}
+\thmitemref{theorem%ref}{items%ref}
+\thmitemref*{theorem%ref}{items%ref}
+\thmitemcref{theorem%ref}{items%ref}
+\thmitemcref*{theorem%ref}{items%ref}
 \claimshortref{label%ref}
 
 \begin{prooflist}#\env

@@ -1,0 +1,41 @@
+\documentclass{article}
+\usepackage{enumitem}
+\usepackage[backlinks% THWOPTIONS
+]{thw-theorems}
+% HYPERREF
+% CLEVERPACKAGE
+\pdfcompresslevel=0
+\pdfobjcompresslevel=0
+\backlinksetup{backlinks-for={lemma},backlinks-from={theorem}}
+\begin{document}
+\section{Items}
+\begin{lemma}{}{lem:target}{}
+ \begin{lemenumerate}
+  \item\label{item:a} First.
+  \item\label{item:b} Second.
+  \item\label{item:c} Third.
+ \end{lemenumerate}
+\end{lemma}
+\makeatletter
+\begin{theorem}{}{thm:source}{}
+ \@ifpackageloaded{cleveref}{Pair: \thmitemcref{lem:target}{item:b,item:a}.\par}{}
+ Plain pair: \thmitemref{lem:target}{item:b,item:a}.
+\end{theorem}
+\@ifpackageloaded{cleveref}{
+ Triple: \thmitemcref{lem:target}{item:c, item:a, item:b}.\par
+ Single: \thmitemcref{lem:target}{item:b}.\par
+ Starred: \thmitemcref*{lem:target}{item:c,item:a}.\par
+}{
+ Fallback: \thmitemcref{lem:target}{item:b,item:a}.\par
+ Fallback starred: \thmitemcref*{lem:target}{item:c,item:a}.\par
+}
+Plain triple: \thmitemref{lem:target}{item:c, item:a, item:b}.\par
+Plain single: \thmitemref{lem:target}{item:b}.\par
+Plain starred: \thmitemref*{lem:target}{item:c,item:a}.\par
+\@ifpackageloaded{cleveref}{
+ Ordinary: \labelcref{item:b,item:a}.\par
+ \if@cref@sort\typeout{ITEM-SORT-ON}\else\typeout{ITEM-SORT-OFF}\fi
+ \if@cref@compress\typeout{ITEM-COMPRESS-ON}\else\typeout{ITEM-COMPRESS-OFF}\fi
+}{}
+\makeatother
+\end{document}
