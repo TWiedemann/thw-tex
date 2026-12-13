@@ -132,6 +132,7 @@
 		\newpage
 		\pdfbookmark{\GetTranslation{Definition-List}}{thmtoc-def}
 		\printthmtoc[def]{\GetTranslation{Definition-List}}
+		\newpage
 		\pdfbookmark{\GetTranslation{Algorithm-List}}{thmtoc-algo}
 		\printthmtoc[algo]{\GetTranslation{Algorithm-List}}
 	}
