@@ -150,11 +150,32 @@
 \newcommand{\qedboxbasic}{\begin{tikzpicture}[scale=0.23]% Square
 	\draw (0,0) -- (1,0) -- (1,1) -- (0,1) -- cycle;
 \end{tikzpicture}}
-\newcommand{\qedbox}{\hspace{0.5cm}\qedboxbasic}
+\newcommand{\qedbox}{\mbox{\hspace{0.5cm}\qedboxbasic}}
 \newcommand{\qedtrianglebasic}{\begin{tikzpicture}[scale=0.23]% Triangle
 	\draw (0,0) -- (1,0) -- (0,1) -- cycle;
 \end{tikzpicture}}
-\newcommand{\qedtriangle}{\hspace{0.5cm}\qedtrianglebasic}
+\newcommand{\qedtriangle}{\mbox{\hspace{0.5cm}\qedtrianglebasic}}
+
+% --- Patch ntheorem to ensure that proof mark does not appear on the beginning of a new line. ---
+% A penalty of 9999 permits a break before the mark but strongly discourages it.
+% The empty box starts the new line after such a break, so TeX does not
+% discard the following \hfill as leading glue.
+\newcommand*{\@thwthm@proofendfill}{%
+	\unskip
+	\ifboolexpr{test {\ifdefstring{\InTheoType}{proof}} or test {\ifdefstring{\InTheoType}{claimproof}}}
+		{\penalty9999\hbox{}\nobreak}
+		{\nobreak}%
+	\hfill\nobreak
+}
+% 
+% ntheorem inserts text-mode marks at either a list end or a theorem end.
+\patchcmd{\endtrivlist}{\unskip\nobreak\hfill\nobreak}{\@thwthm@proofendfill}{}{%
+	\PackageWarningNoLine{thw-theorems}{Could not patch ntheorem list-end proof marks}%
+}
+\patchcmd{\@endtheorem}{\unskip\nobreak\hfill\nobreak}{\@thwthm@proofendfill}{}{%
+	\PackageWarningNoLine{thw-theorems}{Could not patch ntheorem proof-end marks}%
+}
+% ---
 
 % Lengths and spacing commands
 \newlength{\@thwthm@afterthmspace}% Placed after and before every unboxed theorem
