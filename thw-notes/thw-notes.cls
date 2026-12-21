@@ -201,7 +201,7 @@
 % #1: one filter entry; store an integer as a one-element range.
 \cs_new_protected:Npn \__thwnotes_lectureend_filter:n #1 {
 	\regex_extract_once:nnNTF
-		{\A\s*([+-]?[0-9]+)\s*(?:-\s*([+-]?[0-9]+)\s*)?\Z}
+		{\A\s*([+\-]?[0-9]+)\s*(?:-\s*([+\-]?[0-9]+)\s*)?\Z}
 		{#1}\l_thwnotes_lectureend_match_seq {
 		\tl_set:Ne \l_tmpa_tl {\seq_item:Nn \l_thwnotes_lectureend_match_seq {2}}
 		\tl_set:Ne \l_tmpb_tl {\seq_item:Nn \l_thwnotes_lectureend_match_seq {3}}
