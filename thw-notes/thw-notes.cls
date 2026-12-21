@@ -177,7 +177,7 @@
 \newcommand{\@thwnotes@privateend}{}
 
 \NewDocumentCommand{\privatecomment}{m}{%
-	\ifbool{@thwnotes@private}{\@thwnotes@privatefont\@thwnotes@privatebegin #1\@thwnotes@privateend}{}%
+	\ifbool{@thwnotes@private}{\begingroup\@thwnotes@privatefont\@thwnotes@privatebegin #1\@thwnotes@privateend\endgroup}{}%
 }
 
 \NewDocumentEnvironment{privatecomments}{+b}{%
