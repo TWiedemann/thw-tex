@@ -56,14 +56,6 @@
 \newcommand{\@thmtoc@internalname}[1]{\ifblank{#1}{thmtoc}{thmtoc_#1}}
 % Constant: name used for the style of thmtoc entries
 \newcommand{\@thmtoc@defaultentrystylename}{thmtocdefault}
-% Mark set on page when thmtoc is printed, e.g. to be used in headline/footline.
-% The user may want to change this, so this is not an internal command (no @).
-% We use \MakeUpperCase because \MakeUpperCase is also used (in a hardcoded way)
-% for the marks of tables of contents etc., so it is better to use it here
-% as well for consistency.
-% TODO: Apparently modern LaTeX has a new mark mechanism that is more powerful than
-% \markboth, \markright. Look into this. See LaTeX Companion 3, Sections 5.3.4, 5.3.5.
-\newcommand{\thmtocmark}[1]{\markright{\MakeUppercase{#1}}}
 
 %% ----- Commands for printing a thmtoc -----
 
@@ -73,35 +65,49 @@
 	\@starttoc{\@thmtoc@internalname{#1}}% Print thmtoc
 }
 
+% Transformation applied to the mark text that is used e.g. in headline/footline.
+% The user may want to change this, so this is not an internal command (no @).
+% For consistency, the user may want to use \MakeUpperCase here because
+%  \MakeUpperCase is also used (in a hardcoded way)
+% for the marks of tables of contents etc.
+\newcommand{\thmtocmark}[1]{#1}
+
 % Prints a thmtoc with the header specified by the argument.
 % ("Print thmtoc as section/chapter/...")
 % #1: Optionally, the command may be called with a star: \printthmtocas*
 % #2 (optional): Internal thmtoc name.
 % #3: Name of the sectioning command used for the header, e.g. "section" or "chapter".
-%     Note that no backslash is given. If the
+%     Note that no backslash is given. The command with name #3mark is used to set a mark.
+%     If no such command exists, then the star #5 should be given to suppress the mark.
 % #4: Name used in the header, e.g. "List of Theorems".
-% #5 (optional): Short version of #4 used for the mark. If no argument is given, then #4 is used.
-%     If #5 is given but blank (i.e. "[]"), then no mark is set.
+% #5 (Optional): If a star is given after #4, then no mark (for header/footer) is set.
+% #6 (optional): Short version of #4 used for the mark. If no argument is given, then #4 is used.
+%     If #6 is given but blank (i.e. "[]"), then no mark is set.
 % Examples:
 % - \printthmtocas[def]{section}{List of Definitions} prints the content of .thmtoc_def with
-%   a \section header titled "List of Defintions"
+%   a \section header titled "List of Definitions"
 % - \printthmtocas*{chapter}{List of Theorems, Lemmas, Definitions, and more stuff}[Long list]
 %   prints the content of .thmtoc as a \chapter* titled "List of..." and with mark "Long list"
 % - \printthmtocas*{chapter}{List of Theorems, Lemmas, Definitions, and more stuff}[]
+%   is the same as above, but the mark is blank.
+% - \printthmtocas*{chapter}{List of Theorems, Lemmas, Definitions, and more stuff}*
 %   is the same as above, but no mark is set at all.
-\NewDocumentCommand{\printthmtocas}{s O{} m m o}{
+\NewDocumentCommand{\printthmtocas}{s O{} m m s o}{
 	\IfBooleanTF{#1}{%
 		% Starred version: \printthmtocas*
 		\UseName{#3}*{#4}% Use the starred sectioning command \#3*
-		% Since starred sectioning commands to not set a mark, we do it ourselves.
-		\IfNoValueTF{#5}{%
-			% If #5 is not set...
-			\thmtocmark{#4}% Set a mark with content #4
-		}{%
-			% If #5 is set, set a mark with content #5
-			% unless #5 is blank, in which case we set no mark.
-			\ifblank{#5}{}{\thmtocmark{#5}}%
-		}%
+		% Since starred sectioning commands to not set a mark, we do it ourselves, but only
+		% if #5 (star) is given
+		\IfBooleanF{#5}{
+			\IfNoValueTF{#6}{%
+				% If #6 is not set, set a mark of type #3 (e.g. \chaptermark, \sectionmark)
+				% with content #4
+				\UseName{#3mark}{\thmtocmark{#4}}%
+			}{%
+				% If #6 is set, set a mark with content #6
+				\UseName{#3mark}{\thmtocmark{#6}}%
+			}%
+		}
 	}{%
 		% Non-starred version: \printthmtocas
 		\UseName{#3}{#4}% Use the non-starred sectioning command \#3

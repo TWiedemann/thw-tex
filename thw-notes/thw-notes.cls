@@ -76,9 +76,8 @@
 \RequirePackage{xcolor}
 \RequirePackage{setspace} % for \setstretch
 \RequirePackage{makeidx} % Indexing
-\RequirePackage{fancyhdr} % Headline and footline
 \RequirePackage{tikz,pgfornament} % For frontpage
-\RequirePackage{titlesec} % Customise section titles
+\RequirePackage[pagestyles]{titlesec} % Customise section titles
 
 %% Convenience packages: Not necessary for the class to work, but I usually want them
 %% to be included.
@@ -341,25 +340,25 @@
 
 %%% ----- Header and footer -----
 
-\fancypagestyle{normal}{
-	\fancyhf{}
-	\fancyhead[L]{\normalfont \itshape \rightmark}
-	\fancyhead[R]{\thepage}
+\newpagestyle{normal}{%
+	\setheadrule{.4pt}%
+	\sethead{
+		\firsttitlemarks\normalfont\itshape
+		\ifdefempty{\sectiontitle}
+			{\ifthechapter{\thechapter\ }{}\chaptertitle}
+			{\ifthesection{\thesection\ }{}\sectiontitle}
+		}{}{\thepage}%
 }
-\fancypagestyle{plain}{
-	\fancyhead{}
-	\fancyhead[L]{}
-	\fancyhead[R]{\thepage}
+\renewpagestyle{plain}{%
+  \setheadrule{.4pt}%
+  \sethead{}{}{\thepage}%
 }
-\fancypagestyle{plain-foot}{
-	\fancyhead{}
-	\fancyfoot{}
-	\fancyfoot[C]{\thepage}
-	
+\newpagestyle{plain-foot}{%
+  \setheadrule{.4pt}%
+  \setfoot{}{\thepage}{}%
 }
 
 \pagestyle{normal}
-\renewcommand{\sectionmark}[1]{\markright{\thesection\ #1}}
 \setlength{\headheight}{13.69pt}
 
 

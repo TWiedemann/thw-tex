@@ -234,8 +234,9 @@ If you are unhappy with the layout of chapter (or similar) entries in your thmto
 you can define a new entry type as above and then redefine `\thmtocaddchapter`.
 
 If you customise the layout of your page headers and footers (with fancyhdr for example),
-you may want to redefine `\thmtocmark` which is used to set the mark that is
-provided by a thmtoc.
+you may want to redefine `\thmtocmark` which is used to alter the the heading title
+of a thmtoc before it is set in a mark (e.g. by applying `\MakeUppercase`).
+By default, `\thmtocmark` does nothing to its argument.
 
 If you want to have some thmtocs in your document whose title is formatted as a
 `\section*` and others which are formatted as a `\chapter*`, have a look at the
